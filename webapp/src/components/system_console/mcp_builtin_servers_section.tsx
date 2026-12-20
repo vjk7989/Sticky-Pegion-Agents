@@ -71,15 +71,15 @@ export const BuiltInPluginServersSection = ({
                     <FormattedMessage defaultMessage='Built-in & plugin servers'/>
                 </BuiltInSectionTitle>
                 <BuiltInSectionDescription>
-                    <FormattedMessage defaultMessage='Provided by Mattermost or other plugins; cannot be edited here.'/>
+                    <FormattedMessage defaultMessage='Provided by Sticky Pigeon or other plugins; cannot be edited here.'/>
                 </BuiltInSectionDescription>
             </BuiltInSectionHeader>
             <ServersList>
                 <BuiltInServerCard
-                    title={intl.formatMessage({defaultMessage: 'Mattermost'})}
+                    title={intl.formatMessage({defaultMessage: 'Sticky Pigeon'})}
                     badge={<Tag label={<FormattedMessage defaultMessage='Built-in'/>}/>}
                     helpText={abacSupported && (
-                        <FormattedMessage defaultMessage='Denying access removes nearly all built-in Mattermost tools for matching users.'/>
+                        <FormattedMessage defaultMessage='Denying access removes nearly all built-in Sticky Pigeon tools for matching users.'/>
                     )}
                     policyId={embeddedServerId}
                 />

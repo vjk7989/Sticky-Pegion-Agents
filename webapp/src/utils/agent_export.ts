@@ -215,7 +215,7 @@ function parseAgent(value: unknown): AgentExportAgent | null {
  * (instruction length, tool turns) are checked when the agent is saved.
  */
 export async function readAgentExportFile(file: File, intl: IntlShape): Promise<AgentExportDocument> {
-    const invalid = () => new Error(intl.formatMessage({defaultMessage: 'This file is not a valid Mattermost agent export.'}));
+    const invalid = () => new Error(intl.formatMessage({defaultMessage: 'This file is not a valid Sticky Pigeon agent export.'}));
     if (file.size > MAX_AGENT_FILE_BYTES) {
         throw new Error(intl.formatMessage({defaultMessage: 'This file is too large to be an agent export.'}));
     }

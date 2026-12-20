@@ -410,7 +410,7 @@ const AgentsList = ({onStartChat, openCreate = false, onCloseCreate}: AgentsList
             <FixedChrome>
                 <ContentColumn>
                     <Footer>
-                        <FormattedMessage defaultMessage='AI services are third party services. Mattermost is not responsible for output.'/>
+                        <FormattedMessage defaultMessage='AI services are third party services. Sticky Pigeon is not responsible for output.'/>
                     </Footer>
                 </ContentColumn>
             </FixedChrome>

@@ -102,8 +102,8 @@ const Bots = (props: Props) => {
                 </Button>
                 {licenceAddDisabled && (
                     <EnterpriseChip
-                        text={intl.formatMessage({defaultMessage: 'Use multiple AI bots on qualifying Mattermost plans'})}
-                        subtext={intl.formatMessage({defaultMessage: 'Multiple AI services require a qualifying Mattermost plan'})}
+                        text={intl.formatMessage({defaultMessage: 'Use multiple AI bots'})}
+                        subtext={intl.formatMessage({defaultMessage: 'Multiple AI services are available in Sticky Pigeon'})}
                     />
                 )}
             </EnterpriseChipContainer>

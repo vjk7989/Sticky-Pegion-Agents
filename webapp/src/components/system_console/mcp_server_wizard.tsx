@@ -586,7 +586,7 @@ const MCPServerWizard = ({mode, existingNames, onPersist, onClose}: Props) => {
                 title={<FormattedMessage defaultMessage='Save without reviewing tools?'/>}
                 description={(
                     <FormattedMessage
-                        defaultMessage='{serverName} will be saved without testing OAuth or reviewing tools. Unreviewed tools default to Ask Every Time (unless Mattermost has curated defaults). You can review tools later in the Tools tab.'
+                        defaultMessage='{serverName} will be saved without testing OAuth or reviewing tools. Unreviewed tools default to Ask Every Time (unless Sticky Pigeon has curated defaults). You can review tools later in the Tools tab.'
                         values={{serverName}}
                     />
                 )}

@@ -9,32 +9,17 @@ import (
 
 	"github.com/mattermost/mattermost-plugin-agents/v2/embeddings"
 	"github.com/mattermost/mattermost-plugin-agents/v2/enterprise"
-	"github.com/mattermost/mattermost/server/public/model"
-	"github.com/mattermost/mattermost/server/public/plugin/plugintest"
-	"github.com/mattermost/mattermost/server/public/pluginapi"
+	"github.com/mattermost/mattermost-plugin-agents/v2/enterprise/enterprisetest"
 	"github.com/stretchr/testify/require"
 )
 
 // createLicenseChecker creates a LicenseChecker with the specified license state
 func createLicenseChecker(t *testing.T, licensed bool) *enterprise.LicenseChecker {
 	t.Helper()
-	mockAPI := &plugintest.API{}
-	client := pluginapi.NewClient(mockAPI, nil)
-
-	config := &model.Config{}
-	mockAPI.On("GetConfig").Return(config).Maybe()
-
 	if licensed {
-		license := &model.License{}
-		license.Features = &model.Features{}
-		license.Features.SetDefaults()
-		license.SkuShortName = model.LicenseShortSkuEnterprise
-		mockAPI.On("GetLicense").Return(license).Maybe()
-	} else {
-		mockAPI.On("GetLicense").Return((*model.License)(nil)).Maybe()
+		return enterprisetest.CheckerAt(enterprise.LevelEnterprise)
 	}
-
-	return enterprise.NewLicenseChecker(client)
+	return enterprisetest.CheckerAt(enterprise.LevelUnlicensed)
 }
 
 func TestInitEmbeddingsSearch(t *testing.T) {

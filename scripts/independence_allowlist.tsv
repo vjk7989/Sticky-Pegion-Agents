@@ -1,0 +1,4 @@
+# scope	path glob	rule	reason
+src	build/fips.mk	egress	FIPS build image reference (cgr.dev/mattermost.com go-openssl-fips); included by Makefile as the FIPS opt-in marker; image reference only
+src	mcpserver/config.go	egress	example URL in a comment (mattermost.company.com), not a request
+src	webapp/src/types/mattermost-webapp/index.d.ts	egress	documentation link in a comment, never fetched

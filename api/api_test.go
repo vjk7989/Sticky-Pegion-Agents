@@ -952,6 +952,7 @@ func (e *TestEnvironment) OverrideLicense(license *model.License) {
 	}
 	e.mockAPI.ExpectedCalls = filtered
 	e.mockAPI.On("GetLicense").Return(license).Maybe()
+	e.api.licenseChecker = enterprisetest.CheckerAt(enterprisetest.LevelOf(license))
 }
 
 // CaptureAuditRecords replaces the default LogAuditRec mock registered by

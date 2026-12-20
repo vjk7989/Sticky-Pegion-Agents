@@ -432,7 +432,7 @@ const McpsTab = (props: Props) => {
                             <FormattedMessage defaultMessage='Use service accounts for authentication'/>
                         </CheckboxTitle>
                         <CheckboxHint>
-                            <FormattedMessage defaultMessage="External MCP servers authenticate with shared service-account credentials. Mattermost and plugin tools run with each requesting user's own permissions. Users are never asked to connect their own accounts."/>
+                            <FormattedMessage defaultMessage="External MCP servers authenticate with shared service-account credentials. Sticky Pigeon and plugin tools run with each requesting user's own permissions. Users are never asked to connect their own accounts."/>
                         </CheckboxHint>
                     </CheckboxText>
                 </Checkbox>
@@ -444,7 +444,7 @@ const McpsTab = (props: Props) => {
                 <div role='status'>
                     <SectionNotice
                         type='warning'
-                        title={<FormattedMessage defaultMessage="Anyone who can use this agent acts with its shared service account access on external MCP servers. Mattermost (embedded) and plugin tools run with each requesting user's own permissions. Restrict who can use this agent on the Access tab. External MCP servers without service account credentials configured are excluded from this agent."/>}
+                        title={<FormattedMessage defaultMessage="Anyone who can use this agent acts with its shared service account access on external MCP servers. Sticky Pigeon (embedded) and plugin tools run with each requesting user's own permissions. Restrict who can use this agent on the Access tab. External MCP servers without service account credentials configured are excluded from this agent."/>}
                     />
                 </div>
             )}

@@ -338,7 +338,7 @@ const SettingsSectionContent = ({section, value, savedConfig, runtimeBots, runti
                     }}
                 />
                 <PanelFooterText>
-                    <FormattedMessage defaultMessage='AI services are third-party services. Mattermost is not responsible for service output.'/>
+                    <FormattedMessage defaultMessage='AI services are third-party services. Sticky Pigeon is not responsible for service output.'/>
                 </PanelFooterText>
             </AdminPanel>
         );
@@ -386,7 +386,7 @@ const SettingsSectionContent = ({section, value, savedConfig, runtimeBots, runti
                         label={intl.formatMessage({defaultMessage: 'Trace Output'})}
                         value={value.telemetryOutput || 'off'}
                         onChange={(telemetryOutput) => updateConfig({telemetryOutput: telemetryOutput as 'off' | 'logs' | 'otlp'})}
-                        helptext={intl.formatMessage({defaultMessage: 'Destination for LLM, tool, and search traces. Server Logs writes to the Mattermost log; OTLP Endpoint exports to a collector (e.g., Tempo, Jaeger).'})}
+                        helptext={intl.formatMessage({defaultMessage: 'Destination for LLM, tool, and search traces. Server Logs writes to the Sticky Pigeon log; OTLP Endpoint exports to a collector (e.g., Tempo, Jaeger).'})}
                         options={[
                             {value: 'off', label: intl.formatMessage({defaultMessage: 'Off'})},
                             {value: 'logs', label: intl.formatMessage({defaultMessage: 'Server Logs'})},

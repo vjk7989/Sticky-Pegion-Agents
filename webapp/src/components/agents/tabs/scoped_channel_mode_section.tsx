@@ -50,14 +50,14 @@ const ScopedChannelModeSection = ({scopedChannelMode, scopedExtraChannelIds, aut
                         <FormattedMessage defaultMessage='Run tools in channels without asking'/>
                     </CheckboxTitle>
                     <CheckboxHint>
-                        <FormattedMessage defaultMessage="In channels, this agent's Mattermost tools read through a short-lived session for the agent's own account and run without asking, with their results shared in the thread. Tools that change data in Mattermost and tools from other plugins are not used. External MCP tools run with the service account and still follow their configured tool approval policy. Built-in web search and URL fetch run without asking only when picked under Built-in tools. Direct messages are not affected."/>
+                        <FormattedMessage defaultMessage="In channels, this agent's Sticky Pigeon tools read through a short-lived session for the agent's own account and run without asking, with their results shared in the thread. Tools that change data in Sticky Pigeon and tools from other plugins are not used. External MCP tools run with the service account and still follow their configured tool approval policy. Built-in web search and URL fetch run without asking only when picked under Built-in tools. Direct messages are not affected."/>
                     </CheckboxHint>
                 </CheckboxText>
             </Checkbox>
             {serverSupport === false && (
                 <SectionNotice
                     type='info'
-                    title={<FormattedMessage defaultMessage='This setting needs a Mattermost server version that supports scoped sessions. Upgrade Mattermost to use it.'/>}
+                    title={<FormattedMessage defaultMessage='This setting needs a Sticky Pigeon server version that supports scoped sessions. Upgrade Sticky Pigeon to use it.'/>}
                 />
             )}
             {serverSupported && autoEnableNewMCPTools && !scopedChannelMode && (
@@ -82,7 +82,7 @@ const ScopedChannelModeSection = ({scopedChannelMode, scopedExtraChannelIds, aut
                 <>
                     <SectionNotice
                         type='info'
-                        title={<FormattedMessage defaultMessage="Without asking, this agent can read the channel it's used in, all public channels on teams anyone can join, and the channels below, and run the Mattermost tools and built-in web search picked below. External MCP tools still follow their approval policy. Channel tool calling must also be turned on in the plugin settings."/>}
+                        title={<FormattedMessage defaultMessage="Without asking, this agent can read the channel it's used in, all public channels on teams anyone can join, and the channels below, and run the Sticky Pigeon tools and built-in web search picked below. External MCP tools still follow their approval policy. Channel tool calling must also be turned on in the plugin settings."/>}
                     />
                     <ExtraChannels>
                         <ExtraChannelsLabel>

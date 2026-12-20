@@ -76,7 +76,7 @@ describe('BuiltInPluginServersSection', () => {
         );
 
         expect(screen.getByTestId('built-in-plugin-servers-section')).not.toBeNull();
-        expect(screen.getByText('Mattermost')).not.toBeNull();
+        expect(screen.getByText('Sticky Pigeon')).not.toBeNull();
         expect(screen.getByText('Built-in')).not.toBeNull();
         expect(screen.getByText('Demo Plugin')).not.toBeNull();
         expect(screen.getByText('Plugin ID: com.example.demo')).not.toBeNull();
@@ -119,7 +119,7 @@ describe('BuiltInPluginServersSection', () => {
             </IntlProvider>,
         );
 
-        expect(screen.queryByText(/Denying access removes nearly all built-in Mattermost tools/) !== null).toBe(shown);
+        expect(screen.queryByText(/Denying access removes nearly all built-in Sticky Pigeon tools/) !== null).toBe(shown);
         useABACSupport.mockReturnValue({supported: true, loading: false});
     });
 

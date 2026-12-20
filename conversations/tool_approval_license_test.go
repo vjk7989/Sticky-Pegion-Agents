@@ -45,9 +45,10 @@ func mockLicenseState(mockAPI *plugintest.API, licensed bool) {
 func toolLicenseChecker(t *testing.T, licensed bool) *enterprise.LicenseChecker {
 	t.Helper()
 
-	mockAPI := &plugintest.API{}
-	mockLicenseState(mockAPI, licensed)
-	return enterprise.NewLicenseChecker(pluginapi.NewClient(mockAPI, nil))
+	if licensed {
+		return enterprisetest.CheckerAt(enterprise.LevelEnterprise)
+	}
+	return enterprisetest.CheckerAt(enterprise.LevelUnlicensed)
 }
 
 type toolLicenseBuiltinProvider struct {

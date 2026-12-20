@@ -73,7 +73,7 @@ const WebSearchPanel = ({value, onChange}: Props) => {
                         <LicenseChip capability='sovereign_web_search'/>
                     )}
                     onChange={(enabled) => handleUpdate({enabled})}
-                    helpText={intl.formatMessage({defaultMessage: 'Lets agents use Mattermost\'s built-in web search tool. Leave off if your LLM provides native web search.'})}
+                    helpText={intl.formatMessage({defaultMessage: 'Lets agents use Sticky Pigeon\'s built-in web search tool. Leave off if your LLM provides native web search.'})}
                 />
                 <SelectionItem
                     label={intl.formatMessage({defaultMessage: 'Provider'})}

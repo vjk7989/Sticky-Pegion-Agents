@@ -116,7 +116,7 @@ const ReportBody = ({report, hasUnsavedChanges}: {report: ScopedAccessReport; ha
                 />
             )}
             <Summary data-testid='scoped-access-summary'>
-                <FormattedMessage defaultMessage="In Mattermost this agent can only read. It never reads direct messages or private channels outside the ones listed here, and it can't post, edit, or delete anything beyond its own reply. External tools use the service account and follow their configured tool approval policy."/>
+                <FormattedMessage defaultMessage="In Sticky Pigeon this agent can only read. It never reads direct messages or private channels outside the ones listed here, and it can't post, edit, or delete anything beyond its own reply. External tools use the service account and follow their configured tool approval policy."/>
             </Summary>
             <ChannelsSection channels={report.channels}/>
             <ToolsSection tools={report.tools}/>
@@ -289,7 +289,7 @@ function blockerText(blocker: ScopedChannelModeBlocker): React.ReactNode {
     case 'channel_tool_calling_off':
         return <FormattedMessage defaultMessage='Tool calling in channels is turned off in the plugin settings.'/>;
     case 'server_unsupported':
-        return <FormattedMessage defaultMessage="This Mattermost server can't create scoped sessions."/>;
+        return <FormattedMessage defaultMessage="This Sticky Pigeon server can't create scoped sessions."/>;
     default:
         return blocker;
     }
@@ -352,13 +352,13 @@ function removalText(reason?: ScopedToolRemoval): React.ReactNode {
     case 'plugin_server':
         return <FormattedMessage defaultMessage="another plugin's tools can't stay within the channel limits"/>;
     case 'write_tool':
-        return <FormattedMessage defaultMessage='changes data in Mattermost, and this agent can only read'/>;
+        return <FormattedMessage defaultMessage='changes data in Sticky Pigeon, and this agent can only read'/>;
     case 'needs_wider_access':
         return <FormattedMessage defaultMessage="needs access this agent doesn't have in channels, such as member lists or personal data"/>;
     case 'no_service_account':
         return <FormattedMessage defaultMessage='the server has no service account credentials'/>;
     case 'not_opted_in':
-        return <FormattedMessage defaultMessage='reaches outside Mattermost; pick it under Built-in tools to allow it'/>;
+        return <FormattedMessage defaultMessage='reaches outside Sticky Pigeon; pick it under Built-in tools to allow it'/>;
     default:
         return <FormattedMessage defaultMessage="the server or tool wasn't found, is turned off, or couldn't be reached"/>;
     }

@@ -108,7 +108,7 @@ describe('ScopedAccessView', () => {
 
         const removed = screen.getByTestId('scoped-access-removed-tools');
         expect(removed.textContent).toContain('create_post');
-        expect(removed.textContent).toContain('changes data in Mattermost, and this agent can only read');
+        expect(removed.textContent).toContain('changes data in Sticky Pigeon, and this agent can only read');
         expect(removed.textContent).toContain('All tools');
         expect(removed.textContent).toContain('granted as all tools on a server; pick each tool by name');
         expect(removed.textContent).toContain('Built-in tools');
@@ -175,7 +175,7 @@ describe('ScopedAccessView', () => {
         renderView();
 
         expect(await screen.findByText("This agent isn't running tools in channels without asking yet.")).not.toBeNull();
-        expect(screen.getByText("This Mattermost server can't create scoped sessions.")).not.toBeNull();
+        expect(screen.getByText("This Sticky Pigeon server can't create scoped sessions.")).not.toBeNull();
         expect(screen.getByText('Tool calling in channels is turned off in the plugin settings.')).not.toBeNull();
     });
 

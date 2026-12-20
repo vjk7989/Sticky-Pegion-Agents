@@ -2059,7 +2059,7 @@ describe('AgentConfigView import from file', () => {
 
         pickFile({kind: 'something-else'});
 
-        expect(await screen.findByText('This file is not a valid Mattermost agent export.')).not.toBeNull();
+        expect(await screen.findByText('This file is not a valid Sticky Pigeon agent export.')).not.toBeNull();
         expect(mockGetUserMCPTools).not.toHaveBeenCalled();
     });
 });

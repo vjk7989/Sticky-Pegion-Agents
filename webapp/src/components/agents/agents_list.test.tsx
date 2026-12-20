@@ -366,14 +366,14 @@ describe('AgentsList import and export', () => {
 
     test('an unreadable file shows the error and stays on the list', async () => {
         mockGetAgents.mockResolvedValue({agents: [], activeAgentCount: 0});
-        mockReadAgentExportFile.mockRejectedValue(new Error('This file is not a valid Mattermost agent export.'));
+        mockReadAgentExportFile.mockRejectedValue(new Error('This file is not a valid Sticky Pigeon agent export.'));
 
         renderList();
 
         await screen.findByRole('button', {name: 'Import'});
         pickFile();
 
-        expect(await screen.findByText('This file is not a valid Mattermost agent export.')).not.toBeNull();
+        expect(await screen.findByText('This file is not a valid Sticky Pigeon agent export.')).not.toBeNull();
         expect(screen.queryByTestId('agent-config-view')).toBeNull();
     });
 

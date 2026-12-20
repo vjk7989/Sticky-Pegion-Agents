@@ -47,7 +47,7 @@ jest.mock('./scoped_access_view', () => ({
 const mockedServerSupport = useServerSupportsScopedSessions as unknown as jest.Mock;
 
 const toggleName = /^Run tools in channels without asking/;
-const unsupportedNotice = /^This setting needs a Mattermost server version that supports scoped sessions/;
+const unsupportedNotice = /^This setting needs a Sticky Pigeon server version that supports scoped sessions/;
 const allowlistNotice = /turn off "Automatically enable all MCP tools"/;
 const allToolsNotice = /^To use this setting, replace the servers granted with all of their tools/;
 const allToolsWarning = /^Pick each tool by name/;

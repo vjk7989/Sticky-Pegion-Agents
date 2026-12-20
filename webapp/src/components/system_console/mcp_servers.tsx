@@ -215,14 +215,14 @@ const MCPServers = ({mcpConfig, savedServers = [], onChange, onPersistServer, on
                     >
                         <ItemList title={intl.formatMessage({defaultMessage: 'MCP Configuration'})}>
                             <BooleanItem
-                                label={intl.formatMessage({defaultMessage: 'Enable Mattermost MCP Server (HTTP)'})}
+                                label={intl.formatMessage({defaultMessage: 'Enable Sticky Pigeon MCP Server (HTTP)'})}
                                 value={config.enablePluginServer}
                                 disableTrue={!remoteMcpLicensed}
                                 extra={!remoteMcpLicensed && (
                                     <LicenseChip capability='remote_mcp'/>
                                 )}
                                 onChange={(enablePluginServer) => onChange({...config, enablePluginServer})}
-                                helpText={intl.formatMessage({defaultMessage: 'Exposes Mattermost channels, users, and posts to external MCP clients over HTTP. Streaming requires Mattermost v11.2+.'})}
+                                helpText={intl.formatMessage({defaultMessage: 'Exposes Sticky Pigeon channels, users, and posts to external MCP clients over HTTP. Streaming requires Sticky Pigeon v11.2+.'})}
                             />
                             <TextItem
                                 label={intl.formatMessage({defaultMessage: 'Connection Idle Timeout (minutes)'})}

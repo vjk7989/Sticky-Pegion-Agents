@@ -144,16 +144,16 @@ describe('readAgentExportFile', () => {
     });
 
     test.each([
-        {name: 'not JSON', content: 'not json', message: 'not a valid Mattermost agent export'},
-        {name: 'another kind of file', content: {...validDocument, kind: 'something-else'}, message: 'not a valid Mattermost agent export'},
+        {name: 'not JSON', content: 'not json', message: 'not a valid Sticky Pigeon agent export'},
+        {name: 'another kind of file', content: {...validDocument, kind: 'something-else'}, message: 'not a valid Sticky Pigeon agent export'},
         {name: 'a newer format', content: {...validDocument, schemaVersion: 2}, message: 'format version 2'},
-        {name: 'a missing agent section', content: {kind: 'mattermost-agent', schemaVersion: 1}, message: 'not a valid Mattermost agent export'},
-        {name: 'a wrongly typed field', content: {...validDocument, agent: {...validDocument.agent, disableTools: 'yes'}}, message: 'not a valid Mattermost agent export'},
-        {name: 'a malformed skill ID', content: {...validDocument, agent: {...validDocument.agent, skills: {enabledSharedIDs: ['not-an-id']}}}, message: 'not a valid Mattermost agent export'},
-        {name: 'an override keyed by a malformed ID', content: {...validDocument, agent: {...validDocument.agent, skills: {descriptionOverrides: {bad: 'x'}}}}, message: 'not a valid Mattermost agent export'},
-        {name: 'an override over the length limit', content: {...validDocument, agent: {...validDocument.agent, skills: {descriptionOverrides: {[skillID]: 'x'.repeat(1025)}}}}, message: 'not a valid Mattermost agent export'},
-        {name: 'a wrongly typed skills flag', content: {...validDocument, agent: {...validDocument.agent, skills: {disabled: 'no'}}}, message: 'not a valid Mattermost agent export'},
-        {name: 'a tool without an origin', content: {...validDocument, agent: {...validDocument.agent, mcpTools: [{serverOrigin: ' ', toolName: 'x'}]}}, message: 'not a valid Mattermost agent export'},
+        {name: 'a missing agent section', content: {kind: 'mattermost-agent', schemaVersion: 1}, message: 'not a valid Sticky Pigeon agent export'},
+        {name: 'a wrongly typed field', content: {...validDocument, agent: {...validDocument.agent, disableTools: 'yes'}}, message: 'not a valid Sticky Pigeon agent export'},
+        {name: 'a malformed skill ID', content: {...validDocument, agent: {...validDocument.agent, skills: {enabledSharedIDs: ['not-an-id']}}}, message: 'not a valid Sticky Pigeon agent export'},
+        {name: 'an override keyed by a malformed ID', content: {...validDocument, agent: {...validDocument.agent, skills: {descriptionOverrides: {bad: 'x'}}}}, message: 'not a valid Sticky Pigeon agent export'},
+        {name: 'an override over the length limit', content: {...validDocument, agent: {...validDocument.agent, skills: {descriptionOverrides: {[skillID]: 'x'.repeat(1025)}}}}, message: 'not a valid Sticky Pigeon agent export'},
+        {name: 'a wrongly typed skills flag', content: {...validDocument, agent: {...validDocument.agent, skills: {disabled: 'no'}}}, message: 'not a valid Sticky Pigeon agent export'},
+        {name: 'a tool without an origin', content: {...validDocument, agent: {...validDocument.agent, mcpTools: [{serverOrigin: ' ', toolName: 'x'}]}}, message: 'not a valid Sticky Pigeon agent export'},
     ])('rejects $name', async ({content, message}) => {
         await expect(readAgentExportFile(agentFile(content), intl)).rejects.toThrow(message);
     });

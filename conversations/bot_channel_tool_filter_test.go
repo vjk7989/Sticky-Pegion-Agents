@@ -119,12 +119,18 @@ func newChannelFollowUpTestBuilderWithLicense(t *testing.T, mcpTools []llm.Tool,
 	mockLicenseState(mockAPI, licensed)
 	mockAPI.On("GetTeam", "team-id").Return(&model.Team{Id: "team-id", Name: "team"}, nil).Maybe()
 
-	return llmcontext.NewLLMContextBuilder(
+	builder := llmcontext.NewLLMContextBuilder(
 		pluginapi.NewClient(mockAPI, nil),
 		&channelFollowUpTestToolProvider{},
 		&channelFollowUpTestMCPToolProvider{tools: mcpTools},
 		config,
 	)
+	level := enterprise.LevelUnlicensed
+	if licensed {
+		level = enterprise.LevelEnterprise
+	}
+	builder.SetLicenseChecker(enterprisetest.CheckerAt(level))
+	return builder
 }
 
 func channelFollowUpTestBot() *bots.Bot {

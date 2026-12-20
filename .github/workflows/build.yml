@@ -74,6 +74,8 @@ jobs:
       - name: Install webapp dependencies
         working-directory: webapp
         run: npm ci
+      - name: Generate webapp/src/manifest.ts
+        run: make apply
       - name: Check i18n catalog is in sync
         run: make check-i18n
       - name: Jest

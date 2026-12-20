@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -89,6 +90,18 @@ type dictationEnv struct {
 	fake   *llmtest.FakeRealtime
 	leases *memoryLeaseStore
 	ended  chan sessionEnd
+	// license is the checker every service built by newDictationService shares,
+	// so a test can move the level after the service is running.
+	license *switchableLicense
+}
+
+// switchableLicense is a licence checker whose level a test can change.
+type switchableLicense struct{ level atomic.Int32 }
+
+func (l *switchableLicense) set(level enterprise.Level) { l.level.Store(int32(level)) }
+
+func (l *switchableLicense) Check(capability enterprise.Capability) error {
+	return enterprisetest.CheckerAt(enterprise.Level(l.level.Load())).Check(capability)
 }
 
 // newDictationService builds a service the way the server does, with this
@@ -100,7 +113,7 @@ func (e *dictationEnv) newDictationService(access dictation.AccessChecker, opts 
 		}),
 		dictation.WithChannelDirectory(dictation.NewPluginChannelDirectory(e.client)),
 	}, opts...)
-	svc := dictation.New(e.config, enterprise.NewLicenseChecker(e.client), access, pluginUserGetter{e.client}, e.leases, &e.client.Log, opts...)
+	svc := dictation.New(e.config, e.license, access, pluginUserGetter{e.client}, e.leases, &e.client.Log, opts...)
 	e.t.Cleanup(svc.Shutdown)
 	return svc
 }
@@ -111,7 +124,6 @@ func setupDictationEnv(t *testing.T, level enterprise.Level, opts ...dictation.O
 	gin.DefaultWriter = io.Discard
 
 	e := SetupTestEnvironment(t)
-	e.api.licenseChecker = enterprise.NewLicenseChecker(e.client)
 	e.OverrideLicense(enterprisetest.LicenseFor(level))
 	e.mockAPI.On("GetUser", testUserID).Return(&model.User{Id: testUserID, Roles: model.SystemUserRoleId}, nil).Maybe()
 
@@ -123,7 +135,9 @@ func setupDictationEnv(t *testing.T, level enterprise.Level, opts ...dictation.O
 	}
 	e.config.dictation = config.DictationConfig{Enabled: true, ServiceID: dictationServiceID, Model: "gpt-live-transcribe", Language: "en"}
 
-	de := &dictationEnv{TestEnvironment: e, t: t, fake: fake, leases: newMemoryLeaseStore(), ended: make(chan sessionEnd, 8)}
+	license := &switchableLicense{}
+	license.set(level)
+	de := &dictationEnv{TestEnvironment: e, t: t, fake: fake, leases: newMemoryLeaseStore(), ended: make(chan sessionEnd, 8), license: license}
 	e.api.SetDictationService(de.newDictationService(e.api.accessChecker, opts...))
 	return de
 }
@@ -936,6 +950,7 @@ func TestDictationAfterLicenseDowngrade(t *testing.T) {
 	e.startSession(t)
 
 	e.OverrideLicense(enterprisetest.LicenseFor(enterprise.LevelProfessional))
+	e.license.set(enterprise.LevelProfessional)
 	e.api.dictationService.Reconcile()
 
 	req := httptest.NewRequest(http.MethodGet, "/dictation/availability", nil)

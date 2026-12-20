@@ -21,6 +21,7 @@ import (
 	"github.com/mattermost/mattermost-plugin-agents/v2/bots"
 	"github.com/mattermost/mattermost-plugin-agents/v2/config"
 	"github.com/mattermost/mattermost-plugin-agents/v2/enterprise"
+	"github.com/mattermost/mattermost-plugin-agents/v2/enterprise/enterprisetest"
 	"github.com/mattermost/mattermost-plugin-agents/v2/llm"
 	"github.com/mattermost/mattermost-plugin-agents/v2/store"
 	"github.com/mattermost/mattermost/server/public/model"
@@ -37,8 +38,8 @@ func setupAgentTestEnvironment(t *testing.T) *TestEnvironment {
 
 	e := SetupTestEnvironment(t)
 
-	// Wire up a real license checker so license checks can be mocked
-	e.api.licenseChecker = enterprise.NewLicenseChecker(e.client)
+	// Pin the checker at Enterprise, the level the default licence mock reports
+	e.pinLicenseChecker(enterprisetest.CheckerAt(enterprise.LevelEnterprise))
 
 	// Seed a config store with one service so service validation passes
 	e.api.configStore = &mockConfigStore{
@@ -121,9 +122,11 @@ func mockLicensed(mockAPI *plugintest.API) {
 	})
 }
 
-// mockUnlicensed sets up mock expectations for an unlicensed server.
-func mockUnlicensed(mockAPI *plugintest.API) {
-	overrideLicenseMocks(mockAPI, nil)
+// mockUnlicensed sets up mock expectations for an unlicensed server and pins
+// the API's checker at Unlicensed.
+func mockUnlicensed(e *TestEnvironment) {
+	overrideLicenseMocks(e.mockAPI, nil)
+	e.pinLicenseChecker(enterprisetest.CheckerAt(enterprise.LevelUnlicensed))
 }
 
 func doRequest(api *API, method, path string, body any, userID string) *httptest.ResponseRecorder {
@@ -624,7 +627,7 @@ func TestCreateAgentFreeTierAllowsFirstAgent(t *testing.T) {
 	e := setupAgentTestEnvironment(t)
 	defer e.Cleanup(t)
 
-	mockUnlicensed(e.mockAPI)
+	mockUnlicensed(e)
 	e.mockAPI.On("HasPermissionTo", testUserID, model.PermissionManageOwnAgent).Return(true)
 	e.mockAPI.On("CreateBot", mock.AnythingOfType("*model.Bot")).Return(&model.Bot{
 		UserId:      "bot-user-id-created",
@@ -642,7 +645,7 @@ func TestCreateAgentFreeTierBlocksWhenQuotaReached(t *testing.T) {
 	e := setupAgentTestEnvironment(t)
 	defer e.Cleanup(t)
 
-	mockUnlicensed(e.mockAPI)
+	mockUnlicensed(e)
 	e.mockAPI.On("HasPermissionTo", testUserID, model.PermissionManageOwnAgent).Return(true)
 	e.mockAPI.On("LogError", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return().Maybe()
 
@@ -659,7 +662,7 @@ func TestListAgentsIncludesActiveCountHeaderWhenUnlicensed(t *testing.T) {
 	e := setupAgentTestEnvironment(t)
 	defer e.Cleanup(t)
 
-	mockUnlicensed(e.mockAPI)
+	mockUnlicensed(e)
 	e.mockAPI.On("LogError", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return().Maybe()
 
 	e.agentStore.agents["agent-1"] = &llm.BotConfig{
@@ -681,7 +684,7 @@ func TestListAgentsOmitsActiveCountHeaderWhenCountFails(t *testing.T) {
 	e := setupAgentTestEnvironment(t)
 	defer e.Cleanup(t)
 
-	mockUnlicensed(e.mockAPI)
+	mockUnlicensed(e)
 	e.mockAPI.On("LogWarn", mock.Anything, mock.Anything, mock.Anything).Return().Maybe()
 	e.mockAPI.On("LogError", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return().Maybe()
 
@@ -2677,7 +2680,7 @@ func TestAuditCreateAgent(t *testing.T) {
 		{
 			name: "free-tier quota denial records a 403 fail without request details",
 			setup: func(e *TestEnvironment) {
-				mockUnlicensed(e.mockAPI)
+				mockUnlicensed(e)
 				e.mockAPI.On("HasPermissionTo", testUserID, model.PermissionManageOwnAgent).Return(true)
 				e.agentStore.agents["existing"] = &llm.BotConfig{
 					ID: "existing", CreatorID: "someone-else", Name: "existing", DisplayName: "Existing", ServiceID: "svc-1",

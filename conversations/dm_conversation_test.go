@@ -19,6 +19,7 @@ import (
 	"github.com/mattermost/mattermost-plugin-agents/v2/conversation"
 	"github.com/mattermost/mattermost-plugin-agents/v2/conversations"
 	"github.com/mattermost/mattermost-plugin-agents/v2/enterprise"
+	"github.com/mattermost/mattermost-plugin-agents/v2/enterprise/enterprisetest"
 	"github.com/mattermost/mattermost-plugin-agents/v2/i18n"
 	"github.com/mattermost/mattermost-plugin-agents/v2/llm"
 	"github.com/mattermost/mattermost-plugin-agents/v2/llmcontext"
@@ -585,21 +586,22 @@ func (f *dmPolicyChecker) GetToolPolicy(serverBaseURL, toolName string) (string,
 // --- DM test environment ---------------------------------------------------
 
 type dmTestEnv struct {
-	convStore     *fakeConvStore
-	convService   *conversation.Service
-	conversations *conversations.Conversations
-	fakeLLM       *dmTestLLM
-	policyChecker *dmPolicyChecker
-	streamService *fakeStreamingService
-	mockAPI       *plugintest.API
-	mmClient      *fakeMMClient
-	mcpMgr        *testMCPClientManager
-	botService    *bots.MMBots
-	botID         string
-	userID        string
-	channelID     string
-	channel       *model.Channel
-	user          *model.User
+	convStore      *fakeConvStore
+	convService    *conversation.Service
+	conversations  *conversations.Conversations
+	fakeLLM        *dmTestLLM
+	policyChecker  *dmPolicyChecker
+	streamService  *fakeStreamingService
+	mockAPI        *plugintest.API
+	licenseChecker *enterprise.LicenseChecker
+	mmClient       *fakeMMClient
+	mcpMgr         *testMCPClientManager
+	botService     *bots.MMBots
+	botID          string
+	userID         string
+	channelID      string
+	channel        *model.Channel
+	user           *model.User
 }
 
 func setupDMTestEnv(t *testing.T, llmResponses ...*llm.TextStreamResult) *dmTestEnv {
@@ -617,7 +619,7 @@ func setupDMTestEnv(t *testing.T, llmResponses ...*llm.TextStreamResult) *dmTest
 
 	mockAPI := &plugintest.API{}
 	client := pluginapi.NewClient(mockAPI, nil)
-	licenseChecker := enterprise.NewLicenseChecker(client)
+	licenseChecker := enterprisetest.CheckerAt(enterprise.LevelEnterpriseAdvanced)
 
 	siteName := "Test"
 	defaultLocale := "en"
@@ -703,21 +705,22 @@ func setupDMTestEnv(t *testing.T, llmResponses ...*llm.TextStreamResult) *dmTest
 	convs.SetConversationService(convSvc)
 
 	return &dmTestEnv{
-		convStore:     convFakeStore,
-		convService:   convSvc,
-		conversations: convs,
-		fakeLLM:       fLLM,
-		policyChecker: policyChecker,
-		streamService: streamSvc,
-		mockAPI:       mockAPI,
-		mmClient:      mmClient,
-		mcpMgr:        mcpMgr,
-		botService:    botsService,
-		botID:         botID,
-		userID:        userID,
-		channelID:     channelID,
-		channel:       channel,
-		user:          user,
+		licenseChecker: licenseChecker,
+		convStore:      convFakeStore,
+		convService:    convSvc,
+		conversations:  convs,
+		fakeLLM:        fLLM,
+		policyChecker:  policyChecker,
+		streamService:  streamSvc,
+		mockAPI:        mockAPI,
+		mmClient:       mmClient,
+		mcpMgr:         mcpMgr,
+		botService:     botsService,
+		botID:          botID,
+		userID:         userID,
+		channelID:      channelID,
+		channel:        channel,
+		user:           user,
 	}
 }
 

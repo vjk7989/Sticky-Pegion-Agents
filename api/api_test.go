@@ -952,7 +952,15 @@ func (e *TestEnvironment) OverrideLicense(license *model.License) {
 	}
 	e.mockAPI.ExpectedCalls = filtered
 	e.mockAPI.On("GetLicense").Return(license).Maybe()
-	e.api.licenseChecker = enterprisetest.CheckerAt(enterprisetest.LevelOf(license))
+	e.pinLicenseChecker(enterprisetest.CheckerAt(enterprisetest.LevelOf(license)))
+}
+
+// pinLicenseChecker makes the API and its context builder use checker.
+func (e *TestEnvironment) pinLicenseChecker(checker *enterprise.LicenseChecker) {
+	e.api.licenseChecker = checker
+	if e.api.contextBuilder != nil {
+		e.api.contextBuilder.SetLicenseChecker(checker)
+	}
 }
 
 // CaptureAuditRecords replaces the default LogAuditRec mock registered by

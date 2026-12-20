@@ -629,7 +629,7 @@ func TestHandleToolCallAutoExecutesPolicyEligiblePendingTools(t *testing.T) {
 			mockAPI := &plugintest.API{}
 			enterprisetest.StubLicense(mockAPI, level)
 			pluginAPI := pluginapi.NewClient(mockAPI, nil)
-			licenseChecker := enterprise.NewLicenseChecker(pluginAPI)
+			licenseChecker := enterprisetest.CheckerAt(level)
 			botsService := bots.New(mockAPI, pluginAPI, licenseChecker, nil, nil, newPassthroughAccessChecker(), &http.Client{}, nil)
 			lm := &loadedStateLLM{}
 			bot := loadedStateBot(lm)

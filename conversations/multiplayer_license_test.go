@@ -62,7 +62,7 @@ func TestDMMentionWorksAtEveryLicenseLevel(t *testing.T) {
 	for _, level := range enterprisetest.AllLevels {
 		t.Run(level.String(), func(t *testing.T) {
 			env := setupDMTestEnv(t, dmMakeTextStream("hello from dm"))
-			overrideMockLicense(env.mockAPI, enterprisetest.LicenseFor(level))
+			overrideMockLicense(env.mockAPI, env.licenseChecker, enterprisetest.LicenseFor(level))
 
 			env.conversations.MessageHasBeenPosted(nil, &model.Post{
 				Id:        "dm-post",
@@ -92,7 +92,7 @@ func TestHandleLoopInAgentLicenseGate(t *testing.T) {
 				{Id: "prev", ChannelId: reminderChannelID, UserId: reminderBotID, RootId: reminderRootID, CreateAt: 200},
 				post,
 			}...)
-			overrideMockLicense(fix.mockAPI, enterprisetest.LicenseFor(level))
+			overrideMockLicense(fix.mockAPI, fix.licenseChecker, enterprisetest.LicenseFor(level))
 
 			bot := fix.botService.GetBotByID(reminderBotID)
 			require.NotNil(t, bot)

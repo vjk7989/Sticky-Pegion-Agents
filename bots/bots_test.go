@@ -93,7 +93,7 @@ func newTestMMBots(t *testing.T, cfg *mockConfig) *MMBots {
 	enterprisetest.StubLicense(mockAPI, enterprise.LevelEnterpriseAdvanced)
 	client := pluginapi.NewClient(mockAPI, nil)
 	allowBotsLogging(mockAPI)
-	licenseChecker := enterprise.NewLicenseChecker(client)
+	licenseChecker := enterprisetest.CheckerAt(enterprise.LevelEnterpriseAdvanced)
 	return New(mockAPI, client, licenseChecker, cfg, nil, newPassthroughAccessChecker(), &http.Client{}, nil)
 }
 
@@ -927,8 +927,10 @@ func TestEnsureBots(t *testing.T) {
 			mockAPI := &plugintest.API{}
 			client := pluginapi.NewClient(mockAPI, nil)
 
-			// Mock the license check
+			// Mock the license check and pin the checker at the matching level
+			level := enterprise.LevelUnlicensed
 			if tc.isMultiLLMLicensed {
+				level = enterprise.LevelEnterprise
 				config := &model.Config{}
 				license := &model.License{}
 				license.Features = &model.Features{}
@@ -977,7 +979,7 @@ func TestEnsureBots(t *testing.T) {
 			// Mock logging
 			allowBotsLogging(mockAPI)
 
-			licenseChecker := enterprise.NewLicenseChecker(client)
+			licenseChecker := enterprisetest.CheckerAt(level)
 			cfg := &mockConfig{
 				bots:     tc.cfgBots,
 				services: tc.cfgServices,
@@ -1089,7 +1091,7 @@ func TestEnsureBotsReusesExistingBotAccounts(t *testing.T) {
 			}, nil).Maybe()
 
 			cfg := &mockConfig{bots: tc.cfgBots, services: services}
-			mmBots := New(mockAPI, client, enterprise.NewLicenseChecker(client), cfg, &stubAgentStore{agents: tc.dbAgents}, newPassthroughAccessChecker(), &http.Client{}, nil)
+			mmBots := New(mockAPI, client, enterprisetest.CheckerAt(enterprise.LevelEnterprise), cfg, &stubAgentStore{agents: tc.dbAgents}, newPassthroughAccessChecker(), &http.Client{}, nil)
 
 			require.NoError(t, mmBots.EnsureBots())
 
@@ -1135,7 +1137,7 @@ func TestEnsureBotsReactivatesOnlyDeactivatedAccounts(t *testing.T) {
 				bots:     []llm.BotConfig{validBot("file-1", "bot1", "svc1")},
 				services: []llm.ServiceConfig{validOpenAIService("svc1")},
 			}
-			mmBots := New(mockAPI, client, enterprise.NewLicenseChecker(client), cfg, &stubAgentStore{}, newPassthroughAccessChecker(), &http.Client{}, nil)
+			mmBots := New(mockAPI, client, enterprisetest.CheckerAt(enterprise.LevelEnterprise), cfg, &stubAgentStore{}, newPassthroughAccessChecker(), &http.Client{}, nil)
 
 			require.NoError(t, mmBots.EnsureBots())
 			if tc.expectReactivate {
@@ -1174,7 +1176,7 @@ func TestEnsureBotsRetriesBotWhoseAccountSyncFailed(t *testing.T) {
 		{ID: "a1", BotUserID: "bot-1", Name: "new-name", DisplayName: "Renamed", ServiceID: "svc1"},
 		{ID: "a2", BotUserID: "bot-2", Name: "steady", DisplayName: "Steady", ServiceID: "svc1"},
 	}}
-	mmBots := New(mockAPI, client, enterprise.NewLicenseChecker(client), &mockConfig{services: services}, store, newPassthroughAccessChecker(), &http.Client{}, nil)
+	mmBots := New(mockAPI, client, enterprisetest.CheckerAt(enterprise.LevelEnterprise), &mockConfig{services: services}, store, newPassthroughAccessChecker(), &http.Client{}, nil)
 	t.Cleanup(mmBots.ShutdownServiceLLMs)
 
 	require.NoError(t, mmBots.EnsureBots())
@@ -1335,7 +1337,7 @@ func newEnsureBotsHarness(t *testing.T, cfg *mockConfig, store AgentStore, licen
 	mockAPI.On("LogInfo", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return().Maybe()
 	allowBotsLogging(mockAPI)
 
-	mmBots := New(mockAPI, client, enterprise.NewLicenseChecker(client), cfg, store, newPassthroughAccessChecker(), &http.Client{}, nil)
+	mmBots := New(mockAPI, client, enterprisetest.CheckerAt(enterprisetest.LevelOf(license)), cfg, store, newPassthroughAccessChecker(), &http.Client{}, nil)
 	t.Cleanup(mmBots.ShutdownServiceLLMs)
 	return mmBots
 }
@@ -1384,7 +1386,7 @@ func TestSnapshotBotsAndServicesDoesNotMutateConfigBots(t *testing.T) {
 			{ID: "db-agent-1", Name: "dbagent1", DisplayName: "DB Agent 1", ServiceID: "svc1"},
 		},
 	}
-	mmBots := New(mockAPI, client, enterprise.NewLicenseChecker(client), cfg, agentStore, newPassthroughAccessChecker(), &http.Client{}, nil)
+	mmBots := New(mockAPI, client, enterprisetest.CheckerAt(enterprise.LevelUnlicensed), cfg, agentStore, newPassthroughAccessChecker(), &http.Client{}, nil)
 
 	_, _, _, err := mmBots.snapshotBotsAndServices()
 	require.NoError(t, err)
@@ -1527,7 +1529,7 @@ func TestEnsureBotsFailsWhenListAgentsFails(t *testing.T) {
 	mockAPI.On("KVDelete", mock.AnythingOfType("string")).Return(nil).Maybe()
 	allowBotsLogging(mockAPI)
 
-	licenseChecker := enterprise.NewLicenseChecker(client)
+	licenseChecker := enterprisetest.CheckerAt(enterprise.LevelEnterprise)
 	cfg := &mockConfig{
 		bots: []llm.BotConfig{
 			{ID: "b1", Name: "testbot1", DisplayName: "Test Bot 1", ServiceID: "service1"},

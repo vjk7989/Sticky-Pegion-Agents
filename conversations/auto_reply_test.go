@@ -60,20 +60,21 @@ func (f *fakeAutoReplySettings) set(setting autoreply.Setting) {
 }
 
 type autoReplyTestEnv struct {
-	conversations *conversations.Conversations
-	convStore     *fakeConvStore
-	mmClient      *fakeMMClient
-	mockAPI       *plugintest.API
-	botService    *bots.MMBots
-	fakeLLM       *dmTestLLM
-	mcpMgr        *testMCPClientManager
-	toolProvider  *testToolProvider
-	settings      *fakeAutoReplySettings
-	channel       *model.Channel
-	llm           *dmTestLLM
-	config        *testToolCallingConfig
-	checker       *dmPolicyChecker
-	streaming     *fakeStreamingService
+	conversations  *conversations.Conversations
+	convStore      *fakeConvStore
+	mmClient       *fakeMMClient
+	mockAPI        *plugintest.API
+	licenseChecker *enterprise.LicenseChecker
+	botService     *bots.MMBots
+	fakeLLM        *dmTestLLM
+	mcpMgr         *testMCPClientManager
+	toolProvider   *testToolProvider
+	settings       *fakeAutoReplySettings
+	channel        *model.Channel
+	llm            *dmTestLLM
+	config         *testToolCallingConfig
+	checker        *dmPolicyChecker
+	streaming      *fakeStreamingService
 }
 
 // autoReplyBotConfig is the default unrestricted agent configuration used by
@@ -139,7 +140,7 @@ func setupAutoReplyTestEnvWithTools(
 		mockAPI.On("LogError", args...).Maybe()
 	}
 	pluginClient := pluginapi.NewClient(mockAPI, nil)
-	licenseChecker := enterprise.NewLicenseChecker(pluginClient)
+	licenseChecker := enterprisetest.CheckerAt(enterprise.LevelEnterpriseAdvanced)
 
 	botService := bots.New(mockAPI, pluginClient, licenseChecker, nil, nil, newPassthroughAccessChecker(), &http.Client{}, nil)
 	fLLM := newDMTestLLM(llmResponses...)
@@ -198,20 +199,21 @@ func setupAutoReplyTestEnvWithTools(
 	convs.SetAutoReplySettings(settings)
 
 	return &autoReplyTestEnv{
-		conversations: convs,
-		convStore:     convFakeStore,
-		mmClient:      mmClient,
-		mockAPI:       mockAPI,
-		botService:    botService,
-		fakeLLM:       fLLM,
-		mcpMgr:        mcpMgr,
-		toolProvider:  toolProvider,
-		settings:      settings,
-		channel:       channel,
-		llm:           fLLM,
-		config:        config,
-		checker:       checker,
-		streaming:     streamingService,
+		conversations:  convs,
+		convStore:      convFakeStore,
+		mmClient:       mmClient,
+		mockAPI:        mockAPI,
+		licenseChecker: licenseChecker,
+		botService:     botService,
+		fakeLLM:        fLLM,
+		mcpMgr:         mcpMgr,
+		toolProvider:   toolProvider,
+		settings:       settings,
+		channel:        channel,
+		llm:            fLLM,
+		config:         config,
+		checker:        checker,
+		streaming:      streamingService,
 	}
 }
 
@@ -246,6 +248,7 @@ func (env *autoReplyTestEnv) overrideLicense(license *model.License) {
 	}
 	env.mockAPI.ExpectedCalls = filtered
 	env.mockAPI.On("GetLicense").Return(license).Maybe()
+	*env.licenseChecker = *enterprisetest.CheckerAt(enterprisetest.LevelOf(license))
 }
 
 // allConversations snapshots every conversation in the fake store.

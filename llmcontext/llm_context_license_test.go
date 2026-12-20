@@ -54,12 +54,14 @@ func newLicenseTestBuilderAt(t *testing.T, level enterprise.Level, toolProvider 
 		mockAPI.On("LogError", args...).Maybe().Return()
 	}
 
-	return NewLLMContextBuilder(
+	builder := NewLLMContextBuilder(
 		pluginapi.NewClient(mockAPI, nil),
 		toolProvider,
 		mcpProvider,
 		&contextTestConfigProvider{},
 	)
+	builder.SetLicenseChecker(enterprisetest.CheckerAt(level))
+	return builder
 }
 
 // selectionHonoringMCPProvider mimics the real client manager's contract:

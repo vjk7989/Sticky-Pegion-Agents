@@ -115,6 +115,11 @@ func (b *Builder) SetMCPDynamicToolTelemetry(telemetry llm.MCPDynamicToolTelemet
 	b.mcpDynamicToolTelemetry = telemetry
 }
 
+// SetLicenseChecker lets tests pin a licence level; production keeps NewLicenseChecker.
+func (b *Builder) SetLicenseChecker(c *enterprise.LicenseChecker) {
+	b.licenseChecker = c
+}
+
 func (b *Builder) SetSkillProvider(provider SkillProvider) {
 	b.skillProvider = provider
 }

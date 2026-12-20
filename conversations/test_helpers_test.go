@@ -17,6 +17,8 @@ import (
 
 	"github.com/mattermost/mattermost-plugin-agents/v2/accesscontrol"
 	"github.com/mattermost/mattermost-plugin-agents/v2/bots"
+	"github.com/mattermost/mattermost-plugin-agents/v2/enterprise"
+	"github.com/mattermost/mattermost-plugin-agents/v2/enterprise/enterprisetest"
 	"github.com/mattermost/mattermost-plugin-agents/v2/llm"
 	"github.com/mattermost/mattermost-plugin-agents/v2/mcp"
 	"github.com/mattermost/mattermost-plugin-agents/v2/mmapi"
@@ -511,8 +513,8 @@ func (c *testToolCallingConfig) MCP() mcp.Config {
 }
 
 // overrideMockLicense replaces GetLicense expectations so a LicenseChecker
-// built over mockAPI reports the given license.
-func overrideMockLicense(mockAPI *plugintest.API, license *model.License) {
+// pinned in checker reports the level of the given license.
+func overrideMockLicense(mockAPI *plugintest.API, checker *enterprise.LicenseChecker, license *model.License) {
 	filtered := make([]*mock.Call, 0, len(mockAPI.ExpectedCalls))
 	for _, call := range mockAPI.ExpectedCalls {
 		if call.Method != "GetLicense" {
@@ -521,6 +523,7 @@ func overrideMockLicense(mockAPI *plugintest.API, license *model.License) {
 	}
 	mockAPI.ExpectedCalls = filtered
 	mockAPI.On("GetLicense").Return(license).Maybe()
+	*checker = *enterprisetest.CheckerAt(enterprisetest.LevelOf(license))
 }
 
 type livePostClient struct {

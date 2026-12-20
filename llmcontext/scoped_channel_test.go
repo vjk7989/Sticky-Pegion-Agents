@@ -155,6 +155,7 @@ func newScopedTestBuilder(t *testing.T, env scopedTestEnv, toolProvider ToolProv
 		p.SetScopedSessions(nil)
 	}
 	builder := NewLLMContextBuilder(pluginapi.NewClient(mockAPI, nil), toolProvider, mcpProvider, &scopedTestConfig{channelToolCalling: env.channelToolCalling})
+	builder.SetLicenseChecker(enterprisetest.CheckerAt(env.level))
 	return builder, func() []*model.AuditRecord {
 		mu.Lock()
 		defer mu.Unlock()

@@ -47,7 +47,6 @@ func TestAgentCreateQuotaByLicense(t *testing.T) {
 			e := setupAgentTestEnvironment(t)
 			defer e.Cleanup(t)
 
-			e.api.licenseChecker = enterprise.NewLicenseChecker(e.client)
 			e.OverrideLicense(enterprisetest.LicenseFor(tc.level))
 			e.mockAPI.On("HasPermissionTo", testUserID, model.PermissionManageOwnAgent).Return(true)
 			e.mockAPI.On("HasPermissionTo", testUserID, model.PermissionManageSystem).Return(false).Maybe()
@@ -182,7 +181,6 @@ func TestListAgentsQuotaHeadersByLicense(t *testing.T) {
 		t.Run(level.String(), func(t *testing.T) {
 			e := setupAgentTestEnvironment(t)
 			defer e.Cleanup(t)
-			e.api.licenseChecker = enterprise.NewLicenseChecker(e.client)
 			e.OverrideLicense(enterprisetest.LicenseFor(level))
 			e.mockAPI.On("HasPermissionTo", testUserID, model.PermissionManageSystem).Return(false).Maybe()
 			e.mockAPI.On("HasPermissionTo", testUserID, model.PermissionManageOthersAgent).Return(false).Maybe()
@@ -219,7 +217,6 @@ func TestListAgentsInactiveReason(t *testing.T) {
 		t.Run(tc.level.String(), func(t *testing.T) {
 			e := setupAgentTestEnvironment(t)
 			defer e.Cleanup(t)
-			e.api.licenseChecker = enterprise.NewLicenseChecker(e.client)
 			e.OverrideLicense(enterprisetest.LicenseFor(tc.level))
 			e.mockAPI.On("HasPermissionTo", testUserID, model.PermissionManageSystem).Return(false).Maybe()
 			e.mockAPI.On("HasPermissionTo", testUserID, model.PermissionManageOthersAgent).Return(false).Maybe()

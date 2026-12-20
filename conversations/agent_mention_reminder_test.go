@@ -38,10 +38,11 @@ const (
 )
 
 type reminderFixture struct {
-	conv       *conversations.Conversations
-	client     *fakeMMClient
-	botService *bots.MMBots
-	mockAPI    *plugintest.API
+	conv           *conversations.Conversations
+	client         *fakeMMClient
+	botService     *bots.MMBots
+	mockAPI        *plugintest.API
+	licenseChecker *enterprise.LicenseChecker
 }
 
 func newReminderFixture(t *testing.T) *reminderFixture {
@@ -65,7 +66,7 @@ func newReminderFixtureWithBotConfig(t *testing.T, botConfig llm.BotConfig) *rem
 	mockAPI.On("GetTeam", mock.Anything).Return(&model.Team{Id: reminderTeamID, Name: "team"}, nil).Maybe()
 	mockAPI.On("LogDebug", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Maybe().Return()
 	pluginClient := pluginapi.NewClient(mockAPI, nil)
-	licenseChecker := enterprise.NewLicenseChecker(pluginClient)
+	licenseChecker := enterprisetest.CheckerAt(enterprise.LevelProfessional)
 
 	botService := bots.New(mockAPI, pluginClient, licenseChecker, nil, nil, newPassthroughAccessChecker(), &http.Client{}, nil)
 	fLLM := newDMTestLLM(dmMakeTextStream("canned reply"))
@@ -95,10 +96,11 @@ func newReminderFixtureWithBotConfig(t *testing.T, botConfig llm.BotConfig) *rem
 	conv.SetConversationService(conversation.NewService(newFakeConvStore(), promptsManager, client, botService))
 
 	return &reminderFixture{
-		conv:       conv,
-		client:     client,
-		botService: botService,
-		mockAPI:    mockAPI,
+		conv:           conv,
+		client:         client,
+		botService:     botService,
+		mockAPI:        mockAPI,
+		licenseChecker: licenseChecker,
 	}
 }
 
@@ -420,6 +422,7 @@ func TestMessageHasBeenPostedReminderByLicenseLevel(t *testing.T) {
 			}
 			fix.mockAPI.ExpectedCalls = calls
 			fix.mockAPI.On("GetLicense").Return(enterprisetest.LicenseFor(level)).Maybe()
+			*fix.licenseChecker = *enterprisetest.CheckerAt(level)
 
 			channel := &model.Channel{Id: reminderChannelID, Type: model.ChannelTypeOpen}
 			fix.setChannel(channel)

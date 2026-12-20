@@ -140,12 +140,14 @@ func toolLicenseTestBuilderAt(t *testing.T, level enterprise.Level) *llmcontext.
 		channelFollowUpTestMCPTool("playbooks__run", toolLicensePluginOrigin, "start a playbook run"),
 	}
 
-	return llmcontext.NewLLMContextBuilder(
+	builder := llmcontext.NewLLMContextBuilder(
 		pluginapi.NewClient(mockAPI, nil),
 		&toolLicenseBuiltinProvider{tools: builtinTools},
 		&channelFollowUpTestMCPToolProvider{tools: mcpTools},
 		&channelFollowUpTestConfig{},
 	)
+	builder.SetLicenseChecker(enterprisetest.CheckerAt(level))
+	return builder
 }
 
 // TestHandleToolCallLicenseGate pins the license split for tool approvals:

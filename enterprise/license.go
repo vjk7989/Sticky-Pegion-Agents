@@ -120,9 +120,15 @@ type LicenseError struct {
 	Capability    Capability
 	RequiredLevel Level
 	CurrentLevel  Level
+	// AgentLimit is set for an agent-cap denial instead of a capability.
+	AgentLimit int
 }
 
 func (e *LicenseError) Error() string {
+	if e.AgentLimit > 0 {
+		return fmt.Sprintf("the AI agent limit (%d) for the %s level is reached; %s lifts it",
+			e.AgentLimit, e.CurrentLevel, e.RequiredLevel)
+	}
 	return fmt.Sprintf("%s is available at %s and above (current level: %s)",
 		DisplayName(e.Capability), e.RequiredLevel, e.CurrentLevel)
 }
@@ -155,9 +161,10 @@ func ServiceLimitFor(l Level) (limit int, capped bool) {
 }
 
 // AgentLimitError is returned when another AI agent would exceed the cap at l.
+// RequiredLevel is the next level up, which raises the cap.
 func AgentLimitError(l Level) error {
 	limit, _ := AgentLimitFor(l)
-	return fmt.Errorf("the AI agent limit (%d) for the %s level is reached: %w", limit, l, ErrNotLicensed)
+	return &LicenseError{RequiredLevel: l + 1, CurrentLevel: l, AgentLimit: limit}
 }
 
 // LicenseChecker answers capability questions for one fixed level.

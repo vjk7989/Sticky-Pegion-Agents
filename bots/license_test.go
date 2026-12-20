@@ -41,7 +41,7 @@ func newLicensedMMBots(t *testing.T, level enterprise.Level, cfg *mockConfig, st
 	client := pluginapi.NewClient(mockAPI, nil)
 	enterprisetest.StubLicense(mockAPI, level)
 	allowBotsLogging(mockAPI)
-	mmBots := New(mockAPI, client, enterprise.NewLicenseChecker(client), cfg, store, newPassthroughAccessChecker(), &http.Client{}, nil)
+	mmBots := New(mockAPI, client, enterprisetest.CheckerAt(level), cfg, store, newPassthroughAccessChecker(), &http.Client{}, nil)
 	return mmBots, mockAPI
 }
 
@@ -182,7 +182,7 @@ func TestEnsureBotsDeactivatesCapInactiveDBAgents(t *testing.T) {
 	mockAPI.On("KVSetWithOptions", mock.AnythingOfType("string"), mock.AnythingOfType("[]uint8"), mock.AnythingOfType("model.PluginKVSetOptions")).Return(true, nil).Maybe()
 	mockAPI.On("KVDelete", mock.AnythingOfType("string")).Return(nil).Maybe()
 
-	mmBots := New(mockAPI, client, enterprise.NewLicenseChecker(client), cfg, store, newPassthroughAccessChecker(), &http.Client{}, nil)
+	mmBots := New(mockAPI, client, enterprisetest.CheckerAt(enterprise.LevelUnlicensed), cfg, store, newPassthroughAccessChecker(), &http.Client{}, nil)
 	require.NoError(t, mmBots.EnsureBots())
 	mockAPI.AssertCalled(t, "UpdateBotActive", "mm-db", false)
 }
@@ -215,7 +215,8 @@ func TestEnsureBotsReappliesCapAfterLicenseChange(t *testing.T) {
 	mockAPI.On("KVSetWithOptions", mock.AnythingOfType("string"), mock.AnythingOfType("[]uint8"), mock.AnythingOfType("model.PluginKVSetOptions")).Return(true, nil).Maybe()
 	mockAPI.On("KVDelete", mock.AnythingOfType("string")).Return(nil).Maybe()
 
-	mmBots := New(mockAPI, client, enterprise.NewLicenseChecker(client), cfg, nil, newPassthroughAccessChecker(), &http.Client{}, nil)
+	checker := enterprisetest.CheckerAt(level)
+	mmBots := New(mockAPI, client, checker, cfg, nil, newPassthroughAccessChecker(), &http.Client{}, nil)
 	require.NoError(t, mmBots.EnsureBots())
 	require.Len(t, mmBots.GetAllBots(), 2)
 
@@ -227,6 +228,7 @@ func TestEnsureBotsReappliesCapAfterLicenseChange(t *testing.T) {
 		{enterprise.LevelProfessional, 2},
 	} {
 		level = step.level
+		*checker = *enterprisetest.CheckerAt(level)
 		mmBots.ForceRefreshOnNextEnsure()
 		require.NoError(t, mmBots.EnsureBots())
 		require.Len(t, mmBots.GetAllBots(), step.active, "level %s", step.level)

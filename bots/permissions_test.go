@@ -626,7 +626,7 @@ func setupABACTestEnvironmentAtLevel(t *testing.T, stub abacStubClient, level en
 	enterprisetest.StubLicense(mockAPI, level)
 	client := pluginapi.NewClient(mockAPI, nil)
 	checker := accesscontrol.New(stub, nil, accesscontrol.NoMCPServerIDs, nil)
-	mmBots := New(mockAPI, client, enterprise.NewLicenseChecker(client), nil, nil, checker, &http.Client{}, nil)
+	mmBots := New(mockAPI, client, enterprisetest.CheckerAt(level), nil, nil, checker, &http.Client{}, nil)
 	return &TestEnvironment{bots: mmBots, client: client, mockAPI: mockAPI}
 }
 

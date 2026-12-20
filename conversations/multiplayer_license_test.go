@@ -164,5 +164,5 @@ func requireMultiplayerUnavailableReply(t *testing.T, created, ephemeral []*mode
 	require.Len(t, created, 1)
 	require.Equal(t, botUserID, created[0].UserId)
 	require.Equal(t, rootID, created[0].RootId)
-	require.Contains(t, created[0].Message, "Professional")
+	require.Contains(t, created[0].Message, "You can still chat with me in a direct message")
 }

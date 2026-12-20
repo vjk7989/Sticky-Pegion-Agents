@@ -762,7 +762,7 @@ func (c *Conversations) postMultiplayerChannelsUnavailable(bot *bots.Bot, channe
 		return
 	}
 
-	fallback := "Agents can reply in channels and group messages on Mattermost Professional and above. You can still chat with me in a direct message."
+	fallback := "Agents can reply in channels and group messages in Sticky Pigeon. You can still chat with me in a direct message."
 	message := fallback
 	if c.i18n != nil {
 		T := i18n.LocalizerFunc(c.i18n, c.fallbackLocale(""))

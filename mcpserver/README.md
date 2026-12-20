@@ -1,0 +1,227 @@
+# Mattermost MCP Server
+
+A Model Context Protocol (MCP) server that provides AI agents and automation tools with secure access to Mattermost channels, users, and content.
+
+**Standalone binary:** The `mattermost-mcp-server` process (for example, stdio transport for local clients) is intended for **development and local tooling only** and is **not** supported for production deployments. For production, use the Agents plugin’s embedded MCP and the in-server integration described in the [admin guide](../docs/mcp_integrations.md#external-client-endpoint).
+
+## Features
+
+- **MCP Protocol Support**: Implements the Model Context Protocol for standardized AI agent communication
+- **Authentication**: Personal Access Token (PAT) authentication
+- **Transport** (development use): Configurable transport layer (stdio JSON-RPC for desktop clients, HTTP with SSE for web applications). The standalone binary note at the top of this file also applies. For production, use the Agents plugin’s embedded MCP and the [admin guide](../docs/mcp_integrations.md#external-client-endpoint).
+- **Comprehensive Mattermost Integration**: Read posts, channels, search, create content
+- **Dual Mode Operation**: Runs standalone or embedded in the AI plugin
+
+## Tools Available
+
+See the canonical [Mattermost MCP tool reference](../docs/mcp_tools.md) for the full catalog of built-in read and write tools. On the standalone stdio server, file-path tools such as `upload_file` read from `mcpserver/data/` (see [File Operations](#file-operations)).
+
+### Development Tools (Dev Mode Only)
+
+The following tools are only available when the `-dev` flag is enabled:
+
+#### `create_user`
+Create a new user account for testing scenarios.
+- **Parameters:** `username`, `email`, `password`, `first_name` (optional), `last_name` (optional), `nickname` (optional), `profile_image` (optional): File path or URL to set as profile image (supports .jpeg, .jpg, .png, .gif)
+  - **Note**: File paths only work with Claude Code; Claude Desktop cannot access local files
+  - **File Path Format**: Use relative paths like `avatar.jpg` (files are accessed from the `mcpserver/data/` directory)
+
+#### `create_post_as_user`
+Create a post as a specific user using username/password login. Simply provide the username and password of created users.
+
+- **Parameters:** 
+  - `username` (required), `password` (required)
+  - `channel_id` (required), `message` (required)
+  - `root_id` (optional), `props` (optional)
+  - `attachments` (optional): Array of file paths or URLs to attach to the post
+  - **Note**: File paths only work with Claude Code; Claude Desktop cannot access local files
+  - **File Path Format**: Use relative paths like `document.pdf` or `folder/image.png` (files are accessed from the `mcpserver/data/` directory)
+
+## Installation and Usage
+
+### Build
+
+1. **Build the server:**
+   ```bash
+   # Using the Makefile (recommended)
+   make mcp-server
+   
+   # Or manually from the project root
+   mkdir -p mcpserver/bin
+   go build -o mcpserver/bin/mattermost-mcp-server ./mcpserver/cmd/main.go
+   ```
+
+2. **Set up authentication:**
+   - Create a Personal Access Token in Mattermost (User Settings > Security > Personal Access Tokens)
+   - Note your Mattermost server URL
+
+### Configuration Options
+
+**Required:**
+- `--server-url`: Mattermost server URL (or set `MM_SERVER_URL` env var)
+- `--token`: Personal Access Token (or set `MM_ACCESS_TOKEN` env var for stdio transport)
+
+**Optional:**
+- `--internal-server-url`: Internal Mattermost server URL for API communication (or set `MM_INTERNAL_SERVER_URL` env var). Use this when the MCP server runs on the same machine as Mattermost to enable localhost communication while providing external URLs for OAuth clients.
+- `--transport`: Transport type ('stdio' or 'http', default: 'stdio')
+- `--logfile`: Path to log file (logs to file in addition to stderr, JSON format)
+- `--debug`: Enable debug logging (recommended for troubleshooting)
+- `--dev`: Enable development mode with additional tools for setting up test data
+- `--version`: Show version information
+
+**HTTP Transport Options** (when `--transport=http` — development and local use only, not for production; see the intro):
+- `--http-port`: Port for HTTP server (default: 8080)
+- `--http-bind-addr`: Bind address for HTTP server (default: 127.0.0.1 for security, use specific IP for external access)
+- `--site-url`: Public URL where clients will access the MCP server (used for OAuth metadata and origin validation)
+- `--stateless`: Enable stateless mode for multi-node/HA deployments (no server-side session tracking)
+
+**Notes**: 
+- Token validation occurs at startup for fast failure detection
+- Logging output goes to stderr to avoid interfering with JSON-RPC communication on stdout
+- File logging (when `--logfile` is used) outputs structured JSON logs in addition to stderr
+- Debug logging includes tool call tracing and detailed operation logs
+
+### Integration with AI Clients
+
+#### Claude Code Integration
+
+```bash
+claude mcp add mattermost -e MM_SERVER_URL=https://mattermost-url MM_ACCESS_TOKEN=<token> -- /path/to/mattermost-plugin-agents/mcpserver/bin/mattermost-mcp-server --dev --debug
+```
+
+#### Claude Desktop Integration
+
+To use with Claude Desktop, add the server to your MCP configuration:
+
+**macOS/Linux**: `~/.config/claude/claude_desktop_config.json`
+
+**Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "mattermost": {
+      "command": "/path/to/mattermost-plugin-agents/mcpserver/bin/mattermost-mcp-server",
+      "args": ["--debug"],
+      "env": {
+        "MM_SERVER_URL": "https://your-mattermost.com",
+        "MM_ACCESS_TOKEN": "your-pat-token"
+      }
+    }
+  }
+}
+```
+
+#### HTTP Transport Integration (development and local use)
+
+For HTTP-based MCP clients and web applications, the server supports HTTP transport with OAuth authentication. The standalone binary is for development; for production, use the Agents plugin’s embedded MCP and the [admin guide](../docs/mcp_integrations.md#external-client-endpoint) integration.
+
+**Basic HTTP server setup:**
+```bash
+./mcpserver/bin/mattermost-mcp-server \
+  --transport http \
+  --server-url https://your-mattermost.com \
+  --http-port 8080 \
+  --debug
+```
+
+**External access via specific network interface:**
+```bash
+# Bind to specific network interface IP
+./mcpserver/bin/mattermost-mcp-server \
+  --transport http \
+  --server-url https://your-mattermost.com \
+  --http-bind-addr 192.168.1.100 \
+  --http-port 3000 \
+  --debug
+```
+
+**Environment variables:**
+```bash
+export MM_SERVER_URL=https://your-mattermost.com
+export MM_INTERNAL_SERVER_URL=http://localhost:8065  # optional for localhost optimization
+./mcpserver/bin/mattermost-mcp-server --transport http --http-port 8080 --site-url https://mcp.yourcompany.com
+```
+
+**Available endpoints:**
+- `/mcp`: Main MCP communication endpoint (SSE and streamable HTTP)
+- `/sse`: Server-Sent Events endpoint (backwards compatibility)
+- `/message`: Message endpoint for SSE transport (backwards compatibility)
+- `/.well-known/oauth-protected-resource`: OAuth metadata endpoint
+
+**Request limits:** JSON-RPC request bodies on the `/mcp` endpoint are limited to 4 MiB (the MCP SDK default); larger requests receive `413 Request Entity Too Large`.
+
+**MCP protocol versions:**
+- Stateful mode (default): the `/mcp` endpoint supports MCP protocol versions up to `2025-11-25`, with sessions tracked via the `Mcp-Session-Id` header.
+- Stateless mode (`--stateless` flag / `stateless` config): additionally enables the latest MCP protocol `2026-07-28`, which requires stateless operation.
+- The `/sse` and `/message` endpoints remain available for legacy `2024-11-05` HTTP+SSE clients.
+
+### Development Mode
+
+Development mode (`--dev` flag) enables additional tools for setting up realistic test data and user scenarios. This is particularly useful for Mattermost developers who need to bootstrap development environments or create sophisticated test scenarios.
+
+**Enable development mode:**
+```bash
+./mcpserver/bin/mattermost-mcp-server --dev --server-url https://your-mattermost.com --token your-admin-pat-token
+```
+
+**Security Note:** Development mode should only be used in development environments with admin-level access tokens, never in production.
+
+## File Operations
+
+The STDIO MCP server supports file attachments and uploads for various tools. Files are managed through a dedicated data directory for security and organization.
+
+### Data Directory
+
+All local file operations use the `mcpserver/data/` directory within your project:
+
+```
+mattermost-plugin-agents/
+├── mcpserver/
+│   ├── bin/
+│   │   └── mattermost-mcp-server  # MCP server binary
+│   ├── data/                      # File storage directory
+│   │   ├── documents/             # Example: organized folders
+│   │   ├── images/
+│   │   └── README.txt             # Example: files
+│   └── ...                        # Source code
+└── bin/                           # Other project binaries
+```
+
+### Supported Tools with File Operations
+
+- **`create_post`**: Attach files to posts using the `attachments` parameter
+- **`create_post_as_user`**: Attach files when posting as specific users  
+- **`create_user`**: Set profile images using the `profile_image` parameter (dev mode)
+- **`create_team`**: Set team icons using the `team_icon` parameter (local access only)
+
+### File Management
+
+1. **Place files in the data directory**: Copy your files to `mcpserver/data/` or subdirectories within it
+2. **Reference with relative paths**: Use paths relative to the data directory (e.g., `report.pdf` for `mcpserver/data/report.pdf`)
+3. **Organize as needed**: Create subdirectories for better organization (e.g., `documents/`, `images/`)
+
+### Advanced Configuration: Internal Server URL
+
+When the MCP server runs on the same machine as your Mattermost server, you can optimize performance and security by using the internal server URL option:
+
+```bash
+# MCP server and Mattermost on the same machine
+./mcpserver/bin/mattermost-mcp-server \
+  --server-url https://mattermost.company.com \
+  --internal-server-url http://localhost:8065 \
+  --token your-pat-token
+```
+
+**Environment variables:**
+```bash
+export MM_SERVER_URL=https://mattermost.company.com
+export MM_INTERNAL_SERVER_URL=http://localhost:8065
+export MM_ACCESS_TOKEN=your-pat-token
+./mcpserver/bin/mattermost-mcp-server
+```
+
+**When to use:**
+- MCP server deployed on the same server as Mattermost
+- Docker containers on the same network
+- Local development environments

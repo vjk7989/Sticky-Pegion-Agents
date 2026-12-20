@@ -1,0 +1,82 @@
+// Copyright (c) 2023-present Mattermost, Inc. All Rights Reserved.
+// See LICENSE.txt for license information.
+
+import React from 'react';
+import {useIntl} from 'react-intl';
+
+import {SelectionItem} from '../item';
+import {IntItem} from '../number_items';
+
+import {ChunkingOptions, EmbeddingSearchConfig} from './types';
+
+interface ChunkingOptionsProps {
+    value: EmbeddingSearchConfig;
+    onChange: (config: EmbeddingSearchConfig) => void;
+}
+
+export const ChunkingOptionsConfig = ({value, onChange}: ChunkingOptionsProps) => {
+    const intl = useIntl();
+
+    // Define default chunking options in one place to maintain consistency
+    const defaultChunkingOptions = {
+        chunkSize: 1000,
+        chunkOverlap: 200,
+        chunkingStrategy: 'sentences',
+    };
+
+    return (
+        <>
+            <SelectionItem
+                label={intl.formatMessage({defaultMessage: 'Chunking Strategy'})}
+                value={value.chunkingOptions?.chunkingStrategy || defaultChunkingOptions.chunkingStrategy}
+                onChange={(chunkingStrategy) => onChange({
+                    ...value,
+                    chunkingOptions: {
+                        ...(value.chunkingOptions || defaultChunkingOptions),
+                        chunkingStrategy,
+                    } as ChunkingOptions,
+                })}
+                helptext={intl.formatMessage({defaultMessage: 'How text is split into chunks.'})}
+                options={[
+                    {value: 'sentences', label: 'Sentences'},
+                    {value: 'paragraphs', label: 'Paragraphs'},
+                    {value: 'fixed', label: 'Fixed Size'},
+                ]}
+            />
+
+            <IntItem
+                label={intl.formatMessage({defaultMessage: 'Chunk Size'})}
+                placeholder={defaultChunkingOptions.chunkSize.toString()}
+                value={value.chunkingOptions?.chunkSize || defaultChunkingOptions.chunkSize}
+                onChange={(chunkSize) => {
+                    onChange({
+                        ...value,
+                        chunkingOptions: {
+                            ...(value.chunkingOptions || defaultChunkingOptions),
+                            chunkSize,
+                        } as ChunkingOptions,
+                    });
+                }}
+                min={1}
+                helptext={intl.formatMessage({defaultMessage: 'Max characters per chunk.'})}
+            />
+
+            <IntItem
+                label={intl.formatMessage({defaultMessage: 'Chunk Overlap'})}
+                placeholder={defaultChunkingOptions.chunkOverlap.toString()}
+                value={value.chunkingOptions?.chunkOverlap || defaultChunkingOptions.chunkOverlap}
+                onChange={(chunkOverlap) => {
+                    onChange({
+                        ...value,
+                        chunkingOptions: {
+                            ...(value.chunkingOptions || defaultChunkingOptions),
+                            chunkOverlap,
+                        } as ChunkingOptions,
+                    });
+                }}
+                min={0}
+                helptext={intl.formatMessage({defaultMessage: 'Overlapping characters between chunks.'})}
+            />
+        </>
+    );
+};

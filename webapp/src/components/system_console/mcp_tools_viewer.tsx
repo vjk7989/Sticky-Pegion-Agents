@@ -1,0 +1,407 @@
+// Copyright (c) 2023-present Mattermost, Inc. All Rights Reserved.
+// See LICENSE.txt for license information.
+
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import styled from 'styled-components';
+import {RefreshIcon} from '@mattermost/compass-icons/components';
+import {FormattedMessage, useIntl} from 'react-intl';
+
+import {Button} from '@mattermost/compass-ui/components/button';
+import {EmptyState} from '@mattermost/compass-ui/components/empty-state';
+import {Icon} from '@mattermost/compass-ui/components/icon';
+import {SectionNotice} from '@mattermost/compass-ui/components/section-notice';
+
+import {clearMCPToolsCache, getVettedToolSeed, updatePluginServer} from '../../client';
+import {pluginIDFromServerOrigin, stripPluginPrefix} from '../../utils/tool_names';
+import MCPToolsBrowser from '../mcp_tools/mcp_tools_browser';
+import {filterMCPServers} from '../mcp_tools/mcp_tools_filter';
+
+import MCPServerToolRow from './mcp_server_tool_row';
+import {
+    MCPConfig,
+    MCPServerConfig,
+    MCPServerInfo,
+    MCPToolConfig,
+    MCPToolInfo,
+    MCPToolsResponse,
+} from './mcp_types';
+import {EMBEDDED_MATTERMOST_BASE_URL} from './vetted_tool_configs';
+import {useSettingsReadOnly} from './settings_read_only';
+
+type MCPToolsViewerProps = {
+    mcpConfig: MCPConfig;
+
+    // Like a React state setter: pass a function to apply the change to the
+    // configuration as it is when the change is applied.
+    onConfigChange: (update: MCPConfig | ((current: MCPConfig) => MCPConfig)) => void;
+
+    // The tools list, owned by the parent (see useMCPToolsList): null until
+    // it first loads.
+    toolsData: MCPToolsResponse | null;
+
+    // Why the latest load of the list failed, if it did.
+    toolsError: string | null;
+
+    // Asks the parent to load the list again; resolves when it is done.
+    onRefreshTools: () => Promise<void>;
+};
+
+// The stable ID identifies a server when it has one; name and URL only serve
+// servers stored before IDs were minted.
+const indexOfServer = (servers: MCPServerConfig[], {id, name, url}: {id?: string; name: string; url: string}) => {
+    if (id) {
+        const byID = servers.findIndex((sc) => sc.id === id);
+        if (byID >= 0) {
+            return byID;
+        }
+    }
+    const byName = servers.findIndex((sc) => sc.name === name);
+    return byName >= 0 ? byName : servers.findIndex((sc) => sc.baseURL === url);
+};
+
+// Main component for MCP Tools viewer
+const MCPToolsViewer = ({mcpConfig, onConfigChange, toolsData, toolsError, onRefreshTools}: MCPToolsViewerProps) => {
+    const intl = useIntl();
+    const readOnly = useSettingsReadOnly();
+    const [loading, setLoading] = useState(false);
+    const [clearing, setClearing] = useState(false);
+    const [savingPluginIDs, setSavingPluginIDs] = useState<Set<string>>(() => new Set());
+    const [searchQuery, setSearchQuery] = useState('');
+
+    // A failed action (clearing the cache, saving a plugin server). Load
+    // failures come from the parent as toolsError.
+    const [error, setError] = useState<string | null>(null);
+    const [clearSuccess, setClearSuccess] = useState<string | null>(null);
+    const seededRef = useRef(false);
+
+    // An explicit reload starts over: an earlier action's failure no longer
+    // describes what is shown.
+    const refreshTools = async () => {
+        setError(null);
+        setLoading(true);
+        try {
+            await onRefreshTools();
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // Clear the MCP tools cache
+    const handleClearCache = async () => {
+        setClearing(true);
+        setError(null);
+        setClearSuccess(null);
+
+        try {
+            const response = await clearMCPToolsCache();
+            setClearSuccess(response.message);
+
+            // Automatically refresh tools after clearing cache
+            await refreshTools();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Failed to clear cache');
+        } finally {
+            setClearing(false);
+        }
+    };
+
+    // Retroactively seed vetted tool configs for existing servers.
+    // This runs once after tools are first fetched, to fix servers configured before
+    // the vetted-tools feature was added. It merges missing vetted configs into any
+    // existing tool_configs rather than skipping servers that already have partial configs.
+    useEffect(() => {
+        if (!toolsData || seededRef.current) {
+            return;
+        }
+        seededRef.current = true;
+
+        (async () => {
+            const baseURLs = new Set([...(mcpConfig.servers ?? []).map((sc) => sc.baseURL), EMBEDDED_MATTERMOST_BASE_URL]);
+            const seeds = new Map(await Promise.all([...baseURLs].map(async (baseURL): Promise<[string, MCPToolConfig[]]> => {
+                try {
+                    return [baseURL, await getVettedToolSeed(baseURL)];
+                } catch {
+                    return [baseURL, []];
+                }
+            })));
+
+            // Returns toolConfigs itself when nothing is missing.
+            const withSeeded = (toolConfigs: MCPToolConfig[] | undefined, baseURL: string) => {
+                const existing = toolConfigs || [];
+                const existingNames = new Set(existing.map((tc) => tc.name));
+                const missing = (seeds.get(baseURL) ?? []).filter((tc) => !existingNames.has(tc.name));
+                return missing.length > 0 ? [...existing, ...missing] : toolConfigs;
+            };
+
+            // Returns config itself when nothing is missing.
+            const seedConfig = (config: MCPConfig): MCPConfig => {
+                let changed = false;
+                const servers = config.servers?.map((sc) => {
+                    const toolConfigs = withSeeded(sc.tool_configs, sc.baseURL);
+                    if (toolConfigs === sc.tool_configs) {
+                        return sc;
+                    }
+                    changed = true;
+                    return {...sc, tool_configs: toolConfigs};
+                }) ?? config.servers;
+                const embeddedToolConfigs = withSeeded(config.embeddedServer.tool_configs, EMBEDDED_MATTERMOST_BASE_URL);
+                if (embeddedToolConfigs !== config.embeddedServer.tool_configs) {
+                    changed = true;
+                }
+                if (!changed) {
+                    return config;
+                }
+                return {...config, servers, embeddedServer: {...config.embeddedServer, tool_configs: embeddedToolConfigs}};
+            };
+
+            // The admin may have edited the configuration while the seeds
+            // loaded, so they are merged into the configuration as it is now.
+            if (seedConfig(mcpConfig) !== mcpConfig) {
+                onConfigChange(seedConfig);
+            }
+        })().catch(() => null);
+    }, [toolsData]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Calculate total tools across all servers
+    const totalTools = toolsData?.servers.reduce((sum, server) => sum + server.tools.length, 0) || 0;
+    const serversWithErrors = toolsData?.servers.filter((server) => server.error).length || 0;
+
+    // The embedded server uses this key as its origin/URL
+    const embeddedClientKey = EMBEDDED_MATTERMOST_BASE_URL;
+
+    // Find the matching ServerConfig for a discovered server
+    const findServerConfig = useCallback((server: MCPServerInfo): MCPServerConfig | null => {
+        if (server.url === embeddedClientKey) {
+            return {
+                name: server.name,
+                enabled: mcpConfig.embeddedServer.enabled,
+                baseURL: embeddedClientKey,
+                headers: {},
+                tool_configs: mcpConfig.embeddedServer.tool_configs,
+            };
+        }
+
+        if (server.serverType === 'plugin') {
+            return {
+                name: server.name,
+                enabled: server.enabled ?? false,
+                baseURL: server.url,
+                headers: {},
+                tool_configs: server.toolConfigs ?? [],
+            };
+        }
+
+        const servers = mcpConfig.servers ?? [];
+        return servers[indexOfServer(servers, server)] ?? null;
+    }, [embeddedClientKey, mcpConfig]);
+
+    const handleServerConfigChange = (
+        serverInfo: MCPServerInfo,
+        updatedServerConfig: MCPServerConfig,
+    ) => {
+        // Handle the embedded server: write changes back to embeddedServer config
+        if (updatedServerConfig.baseURL === embeddedClientKey) {
+            onConfigChange({
+                ...mcpConfig,
+                embeddedServer: {
+                    ...mcpConfig.embeddedServer,
+                    tool_configs: updatedServerConfig.tool_configs,
+                },
+            });
+            return;
+        }
+
+        if (serverInfo.serverType === 'plugin') {
+            const pluginID = pluginIDFromServerOrigin(serverInfo.url);
+            if (!pluginID) {
+                return;
+            }
+
+            const prev = findServerConfig(serverInfo);
+            const update: {enabled?: boolean; tool_configs?: MCPToolConfig[]} = {};
+            if (!prev || prev.enabled !== updatedServerConfig.enabled) {
+                update.enabled = updatedServerConfig.enabled;
+            }
+            const prevConfigs = prev?.tool_configs ?? [];
+            const nextConfigs = updatedServerConfig.tool_configs ?? [];
+            if (JSON.stringify(prevConfigs) !== JSON.stringify(nextConfigs)) {
+                update.tool_configs = nextConfigs;
+            }
+
+            if (Object.keys(update).length === 0) {
+                return;
+            }
+
+            setError(null);
+            setSavingPluginIDs((prevIDs) => {
+                const next = new Set(prevIDs);
+                next.add(pluginID);
+                return next;
+            });
+            updatePluginServer(pluginID, update).
+                then(() => onRefreshTools()).
+                catch((err) => {
+                    setError(
+                        err instanceof Error ? err.message : intl.formatMessage({id: 'mcp_tools.update_plugin_server_failed', defaultMessage: 'Failed to update plugin server'}),
+                    );
+                }).
+                finally(() => {
+                    setSavingPluginIDs((prevIDs) => {
+                        const next = new Set(prevIDs);
+                        next.delete(pluginID);
+                        return next;
+                    });
+                });
+            return;
+        }
+
+        const servers = mcpConfig.servers ?? [];
+        const target = indexOfServer(servers, {id: updatedServerConfig.id, name: updatedServerConfig.name, url: updatedServerConfig.baseURL});
+        const updatedServers = servers.map((sc, i) => (i === target ? updatedServerConfig : sc));
+        onConfigChange({...mcpConfig, servers: updatedServers});
+    };
+
+    const filteredEntries = useMemo(() => {
+        if (!toolsData) {
+            return [];
+        }
+        const searchable = toolsData.servers.map((server, index) => {
+            const serverConfig = findServerConfig(server);
+            const pluginID = server.serverType === 'plugin' ? pluginIDFromServerOrigin(server.url) : '';
+            const overridesByName = new Map(
+                (serverConfig?.tool_configs ?? []).map((tc) => [tc.name, tc.retrieval_description_override]),
+            );
+            return {
+                index,
+                server,
+                name: server.name,
+                tools: server.tools.map((tool) => ({
+                    tool,
+                    name: tool.name,
+                    displayName: pluginID ? stripPluginPrefix(tool.name, pluginID) : tool.name,
+                    description: tool.description,
+                    retrievalDescriptionOverride: overridesByName.get(tool.name),
+                })),
+            };
+        });
+        return filterMCPServers(searchable, searchQuery).map((match) => ({
+            index: match.server.index,
+            server: match.server.server,
+            matchedTools: match.matchedTools.map((t): MCPToolInfo => t.tool),
+            isFiltered: match.isFiltered,
+        }));
+    }, [toolsData, findServerConfig, searchQuery]);
+
+    const hasServers = Boolean(toolsData && toolsData.servers.length > 0);
+
+    const summary = toolsData ? (
+        <>
+            <FormattedMessage
+                defaultMessage='{totalTools} tools from {serverCount} servers'
+                values={{
+                    totalTools,
+                    serverCount: toolsData.servers.length,
+                }}
+            />
+            {serversWithErrors > 0 && (
+                <ErrorCount>
+                    <FormattedMessage
+                        defaultMessage=' ({errorCount} with errors)'
+                        values={{errorCount: serversWithErrors}}
+                    />
+                </ErrorCount>
+            )}
+        </>
+    ) : null;
+
+    const actions = (
+        <>
+            <Button
+                emphasis='secondary'
+                onClick={handleClearCache}
+                loading={clearing}
+                disabled={loading || readOnly}
+            >
+                <FormattedMessage defaultMessage='Clear Cache'/>
+            </Button>
+            <Button
+                emphasis='tertiary'
+                onClick={refreshTools}
+                loading={loading}
+                disabled={clearing}
+                leadingIcon={<Icon glyph={<RefreshIcon/>}/>}
+            >
+                <FormattedMessage defaultMessage='Refresh Tools'/>
+            </Button>
+        </>
+    );
+
+    const notices = (
+        <>
+            {clearSuccess && (
+                <SectionNotice
+                    type='success'
+                    title={<FormattedMessage defaultMessage='Cache cleared successfully'/>}
+                />
+            )}
+
+            {toolsError !== null && (
+                <SectionNotice
+                    type='danger'
+                    title={<FormattedMessage defaultMessage='Failed to load MCP tools'/>}
+                    description={toolsError || undefined} // eslint-disable-line no-undefined
+                />
+            )}
+
+            {error && (
+                <SectionNotice
+                    type='danger'
+                    title={<FormattedMessage defaultMessage='MCP tools action failed'/>}
+                    description={error}
+                />
+            )}
+        </>
+    );
+
+    return (
+        <MCPToolsBrowser
+            title={<FormattedMessage defaultMessage='MCP Tools Configuration'/>}
+            summary={summary}
+            actions={actions}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            showSearch={hasServers}
+            notices={notices}
+            loading={!toolsData && toolsError === null}
+            emptyState={toolsData && toolsData.servers.length === 0 ? (
+                <EmptyState title={<FormattedMessage defaultMessage='No MCP servers configured'/>}/>
+            ) : null}
+            noSearchResults={hasServers && searchQuery.trim() !== '' && filteredEntries.length === 0}
+        >
+            {filteredEntries.map(({server, index, matchedTools, isFiltered}) => {
+                const pluginID = server.serverType === 'plugin' ? pluginIDFromServerOrigin(server.url) : '';
+                return (
+                    <MCPServerToolRow
+
+                        // Servers in a duplicate-endpoint conflict share a URL.
+                        key={`${index}:${server.name}:${server.url}`}
+                        server={server}
+                        serverConfig={findServerConfig(server)}
+                        saving={Boolean(pluginID && savingPluginIDs.has(pluginID))}
+                        onServerConfigChange={(updatedConfig) =>
+                            handleServerConfigChange(server, updatedConfig)
+                        }
+                        visibleTools={matchedTools}
+                        isSearchFiltered={isFiltered}
+                    />
+                );
+            })}
+        </MCPToolsBrowser>
+    );
+};
+
+const ErrorCount = styled.span`
+    color: var(--error-text);
+`;
+
+export default MCPToolsViewer;

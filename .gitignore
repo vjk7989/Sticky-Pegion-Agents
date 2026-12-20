@@ -1,0 +1,56 @@
+bin/
+dist/
+mcpserver/bin/
+*.test
+webapp/src/manifest.ts
+server/manifest.go
+evals.jsonl
+go.work
+go.work.sum
+*.log
+
+.claude/settings.local.json
+
+# MCP Server file storage
+mcpserver/data/
+
+# Mac
+.DS_Store
+
+# Jetbrains
+.idea/
+
+# VSCode
+.vscode/
+
+# Aider
+.aider*
+.env
+
+# notice
+.notice-work
+
+# Emacs/Vi
+*~
+
+.mcp.json
+
+node_modules/
+
+test-results/
+
+specs/
+
+.cursor/
+
+/.plan
+
+.opencode/
+
+opencode.json
+
+.planning
+
+# Locally built binaries
+cmd/evalviewer/evalviewer
+.pat

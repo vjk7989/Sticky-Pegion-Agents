@@ -1,0 +1,176 @@
+// Copyright (c) 2023-present Mattermost, Inc. All Rights Reserved.
+// See LICENSE.txt for license information.
+
+import React, {useState, useEffect, useCallback, useMemo} from 'react';
+import {useDispatch, useSelector, useStore} from 'react-redux';
+import styled from 'styled-components';
+
+import {GlobalState} from '@mattermost/types/store';
+
+import manifest from '@/manifest';
+import type {RHSTab} from '@/redux';
+import {selectPost as selectPostAction} from '@/redux_actions';
+
+import {getPostsByIds, getProfilePictureUrl} from '@/client';
+import {ChatActionsDialogs, useChatActions} from '@/components/agents/use_chat_actions';
+import {useMarkAgentThreadRead} from '@/hooks/use_agent_thread_read';
+import {fetchAIThreads, selectAIThreadsState, useAgentThreads} from '@/hooks/use_agent_threads';
+
+import {useBotlist} from '@/bots';
+
+import AgentChatDropZone from '../agent_chat/agent_chat_drop_zone';
+import AgentChatThreadView from '../agent_chat/agent_chat_thread_view';
+
+import RHSViewTransition from './rhs_view_transition';
+import ThreadItem from './thread_item';
+
+import RHSNewTab from './rhs_new_tab';
+import {useSelectedThreadBot} from './use_selected_thread_bot';
+
+const ThreadsList = styled.div`
+    flex: 1;
+    min-height: 0;
+    padding: 0 0 var(--spacing-xs);
+    overflow-y: auto;
+`;
+
+const RhsContainer = styled.div`
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+`;
+
+type ChatPreview = {message: string; replyCount: number};
+
+export default function RHS() {
+    const dispatch = useDispatch();
+    const store = useStore<GlobalState>();
+    const {bots, activeBot} = useBotlist();
+    const {rootId: selectedPostId, bot: threadBot} = useSelectedThreadBot(bots);
+
+    // The open chat is read, as in any thread view.
+    useMarkAgentThreadRead(selectedPostId, Boolean(selectedPostId));
+
+    // The list view (new chat or history) is shared with the header title, which is rendered by
+    // the host outside this component (it shows Back and the tools button by it). An open
+    // thread takes over the pane whichever list view was last chosen.
+    const listTab = useSelector<any, RHSTab>((state) => state['plugins-' + manifest.id].rhsTab ?? 'new');
+    const currentTab = selectedPostId ? 'thread' : listTab;
+
+    // Every chat of the user's, from the shared stored list; opening the history refetches it.
+    const {threads} = useAgentThreads(bots);
+    const chatActions = useChatActions();
+
+    // The chats' first messages and reply counts, loaded after the list. Until they arrive (or if
+    // they cannot be loaded) the items show the chat title.
+    const [previews, setPreviews] = useState<Record<string, ChatPreview>>({});
+
+    const showingHistory = currentTab === 'threads';
+    useEffect(() => {
+        // A load already under way (the first one) is fresh enough.
+        if (showingHistory && !selectAIThreadsState(store.getState()).loading) {
+            fetchAIThreads(store.dispatch);
+        }
+    }, [showingHistory, store]);
+
+    const rootIdsKey = useMemo(() => (threads ?? []).map((t) => t.root_post_id).filter(Boolean).join(','), [threads]);
+    useEffect(() => {
+        if (!showingHistory || !rootIdsKey) {
+            return () => null;
+        }
+
+        // Responses of a superseded request (the tab was left, or the list changed) are dropped.
+        let superseded = false;
+        getPostsByIds(rootIdsKey.split(',')).then((posts) => {
+            if (!superseded) {
+                setPreviews(Object.fromEntries(posts.map((post) => [post.id, {message: post.message, replyCount: post.reply_count}])));
+            }
+        }).catch((error: unknown) => {
+            console.error('Failed to load chat history previews:', error); // eslint-disable-line no-console
+        });
+        return () => {
+            superseded = true;
+        };
+    }, [showingHistory, rootIdsKey]);
+
+    const selectPost = useCallback((postId: string) => {
+        dispatch(selectPostAction(postId));
+    }, [dispatch]);
+
+    // No bots available - hide the RHS entirely
+    if (bots && bots.length === 0) {
+        return null;
+    }
+
+    let content = null;
+
+    // The new chat and a thread take files dropped anywhere on the pane.
+    let dropZone = false;
+    if (selectedPostId) {
+        dropZone = true;
+        content = (
+            <AgentChatThreadView
+                layout='panel'
+                testId='rhs-thread'
+                viewerTestId='rhs-thread-viewer'
+                rootId={selectedPostId}
+                agentName={threadBot?.displayName ?? ''}
+                isThreadView={false}
+            />
+        );
+    } else if (currentTab === 'threads') {
+        if (threads && bots) {
+            const navigableThreads = threads.filter((p) => p.root_post_id);
+            content = (
+                <ThreadsList
+                    data-testid='rhs-threads-list'
+                >
+                    {navigableThreads.map((p) => (
+                        <ThreadItem
+                            key={p.id}
+                            conversationId={p.id}
+                            title={p.title}
+                            preview={previews[p.root_post_id!]?.message ?? ''}
+                            replyCount={previews[p.root_post_id!]?.replyCount}
+                            agentName={bots.find((bot) => bot.id === p.bot_id)?.displayName ?? ''}
+                            agentAvatarUrl={getProfilePictureUrl(p.bot_id, bots.find((bot) => bot.id === p.bot_id)?.lastIconUpdate ?? 0)}
+                            lastActivityDate={p.update_at}
+                            onClick={() => selectPost(p.root_post_id!)}
+                            chatActions={chatActions}
+                        />))}
+                </ThreadsList>
+            );
+        } else {
+            content = null;
+        }
+    } else if (currentTab === 'new') {
+        dropZone = true;
+        content = (
+            <RHSNewTab
+                selectPost={selectPost}
+                activeBot={activeBot}
+            />
+        );
+    }
+    return (
+        <RhsContainer
+            data-testid='mattermost-ai-rhs'
+        >
+            <RHSViewTransition
+                viewKey={selectedPostId ? `thread:${selectedPostId}` : currentTab}
+                rank={currentTab === 'threads' ? 0 : 1}
+            >
+                {dropZone ? (
+                    <AgentChatDropZone
+                        testId='rhs-file-drop-zone'
+                        overlayType='right'
+                    >
+                        {content}
+                    </AgentChatDropZone>
+                ) : content}
+            </RHSViewTransition>
+            <ChatActionsDialogs actions={chatActions}/>
+        </RhsContainer>
+    );
+}

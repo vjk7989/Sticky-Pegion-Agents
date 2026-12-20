@@ -1,0 +1,542 @@
+// Copyright (c) 2023-present Mattermost, Inc. All Rights Reserved.
+// See LICENSE.txt for license information.
+
+import React from 'react';
+import {FormattedMessage, useIntl} from 'react-intl';
+import styled from 'styled-components';
+
+import {Button} from '@mattermost/compass-ui/components/button';
+import {ProgressBar} from '@mattermost/compass-ui/components/progress-bar';
+import {SectionNotice} from '@mattermost/compass-ui/components/section-notice';
+import {Tag, type TagType} from '@mattermost/compass-ui/components/tag';
+
+import {HelpText, ItemLabel} from '../item';
+import {useSettingsReadOnly} from '../settings_read_only';
+
+import {JobStatusType, StatusMessageType, HealthCheckResultType} from './types';
+
+const ButtonContainer = styled.div`
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid rgba(var(--center-channel-color-rgb), 0.08);
+    grid-column: 1 / -1;
+`;
+
+const ActionContainer = styled.div`
+    display: grid;
+    grid-template-columns: minmax(auto, 275px) 1fr;
+    grid-column-gap: var(--spacing-l);
+`;
+
+const SuccessHelpText = styled(HelpText)`
+    margin-top: var(--spacing-xs);
+    color: var(--online-indicator);
+`;
+
+const ErrorHelpText = styled(HelpText)`
+    margin-top: var(--spacing-xs);
+    color: var(--error-text);
+`;
+
+const JobProgressBar = styled(ProgressBar)`
+    margin-top: var(--spacing-xs);
+`;
+
+const ProgressText = styled(HelpText)`
+    margin-top: var(--spacing-xs);
+    margin-bottom: var(--spacing-m);
+    font-size: var(--font-size-75);
+`;
+
+const ButtonGroup = styled.div`
+    display: flex;
+    gap: var(--spacing-xs);
+`;
+
+const Banner = styled(SectionNotice)`
+    margin-bottom: var(--spacing-l);
+`;
+
+const HealthCheckCard = styled.div`
+    background-color: rgba(var(--center-channel-color-rgb), 0.04);
+    border: 1px solid rgba(var(--center-channel-color-rgb), 0.08);
+    border-radius: var(--radius-s);
+    padding: var(--spacing-m) var(--spacing-l);
+    margin-top: var(--spacing-m);
+    margin-bottom: var(--spacing-m);
+`;
+
+const HealthCheckRow = styled.div`
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 13px;
+`;
+
+const HealthCheckLabel = styled.span`
+    color: rgba(var(--center-channel-color-rgb), 0.72);
+`;
+
+const HealthCheckValue = styled.span`
+    color: var(--center-channel-color);
+    font-weight: 500;
+`;
+
+const healthStatusTagType = (status: string): TagType => {
+    switch (status) {
+    case 'healthy':
+        return 'success';
+    case 'mismatch':
+        return 'warning';
+    case 'needs_reindex':
+    case 'error':
+        return 'danger';
+    default:
+        return 'default';
+    }
+};
+
+const SectionDivider = styled.div`
+    margin-top: var(--spacing-xxl);
+    padding-top: var(--spacing-xxl);
+    border-top: 1px solid rgba(var(--center-channel-color-rgb), 0.08);
+`;
+
+const JobInfoCard = styled.div`
+    background-color: rgba(var(--center-channel-color-rgb), 0.04);
+    border: 1px solid rgba(var(--center-channel-color-rgb), 0.08);
+    border-radius: var(--radius-s);
+    padding: var(--spacing-xs) var(--spacing-m);
+    margin-top: var(--spacing-xs);
+    font-size: var(--font-size-75);
+`;
+
+const JobInfoRow = styled.div`
+    display: flex;
+    justify-content: space-between;
+    padding: 2px 0;
+`;
+
+const JobInfoLabel = styled.span`
+    color: rgba(var(--center-channel-color-rgb), 0.64);
+`;
+
+const JobInfoValue = styled.span`
+    color: var(--center-channel-color);
+`;
+
+// Unknown phases get fallback text (may come from a newer plugin version).
+const renderVectorIndexPhase = (phase: string) => {
+    switch (phase) {
+    case 'dropped':
+        return <FormattedMessage defaultMessage='Dropped for bulk load — search unavailable'/>;
+    case 'building':
+        return <FormattedMessage defaultMessage='Rebuilding — search unavailable'/>;
+    case 'repairing':
+        return <FormattedMessage defaultMessage='Re-indexing posts edited during rebuild'/>;
+    default:
+        return <FormattedMessage defaultMessage='Unknown state'/>;
+    }
+};
+
+interface ReindexSectionProps {
+    jobStatus: JobStatusType | null;
+    statusMessage: StatusMessageType;
+    healthCheckResult: HealthCheckResultType | null;
+    healthCheckLoading: boolean;
+    hasLocalModelMismatch: boolean;
+    localMismatchReason: string;
+    hasLocalHNSWMismatch: boolean;
+    hasLocalRetentionWiden: boolean;
+    hasUnsavedRetentionWiden: boolean;
+    hasLocalRetentionTighten: boolean;
+    isJobStale: boolean;
+    onReindexClick: () => void;
+    onCancelJob: () => void;
+    onCatchUpClick: () => void;
+    onRebuildVectorIndexClick: () => void;
+    onHealthCheck: () => void;
+    onResumeClick: () => void;
+}
+
+export const ReindexSection = ({
+    jobStatus,
+    statusMessage,
+    healthCheckResult,
+    healthCheckLoading,
+    hasLocalModelMismatch,
+    localMismatchReason,
+    hasLocalHNSWMismatch,
+    hasLocalRetentionWiden,
+    hasUnsavedRetentionWiden,
+    hasLocalRetentionTighten,
+    isJobStale,
+    onReindexClick,
+    onCancelJob,
+    onCatchUpClick,
+    onRebuildVectorIndexClick,
+    onHealthCheck,
+    onResumeClick,
+}: ReindexSectionProps) => {
+    const intl = useIntl();
+    const readOnly = useSettingsReadOnly();
+
+    // cancel_requested is non-terminal: the worker is still running until it
+    // observes the request and writes canceled.
+    const isReindexing = jobStatus?.status === 'running' || jobStatus?.status === 'cancel_requested';
+
+    const hasProgress = (jobStatus?.processed_rows ?? 0) > 0;
+    const isRebuildJob = jobStatus?.operation === 'rebuild_vector_index';
+    const embeddingIdentityMismatch = hasLocalModelMismatch || healthCheckResult?.model_compatible === false;
+
+    const reindexFromScratchLabel = <FormattedMessage defaultMessage='Reindex from scratch'/>;
+    let staleRecovery: {label: React.ReactNode; onClick: () => void; disabled: boolean} | null = null;
+    if (isRebuildJob) {
+        staleRecovery = {
+            label: <FormattedMessage defaultMessage='Rebuild vector index'/>,
+            onClick: onRebuildVectorIndexClick,
+            disabled: embeddingIdentityMismatch,
+        };
+    } else if (hasProgress) {
+        staleRecovery = {
+            label: <FormattedMessage defaultMessage='Resume from checkpoint'/>,
+            onClick: onResumeClick,
+            disabled: false,
+        };
+    }
+
+    // Resume is for embed reindex jobs with progress. Rebuilds are not resumable.
+    const canResume = !isRebuildJob &&
+        (jobStatus?.status === 'failed' || jobStatus?.status === 'canceled') &&
+        (jobStatus?.processed_rows ?? 0) > 0;
+
+    const retentionCatchUpNeeded = (!hasUnsavedRetentionWiden && hasLocalRetentionWiden) ||
+        Boolean(healthCheckResult?.needs_catch_up);
+    const indexHoles = Boolean(healthCheckResult &&
+        healthCheckResult.indexed_post_count > 0 &&
+        (healthCheckResult.missing_posts > 0 ||
+         healthCheckResult.status === 'mismatch' ||
+         healthCheckResult.status === 'needs_reindex'));
+    const showCatchUp = retentionCatchUpNeeded || indexHoles;
+
+    const formatTimestamp = (timestamp: string | undefined) => {
+        if (!timestamp) {
+            return '-';
+        }
+        const date = new Date(timestamp);
+        return date.toLocaleString();
+    };
+
+    const getStatusLabel = (status: string) => {
+        switch (status) {
+        case 'healthy':
+            return <FormattedMessage defaultMessage='Healthy'/>;
+        case 'mismatch':
+            return <FormattedMessage defaultMessage='Minor Mismatch'/>;
+        case 'needs_reindex':
+            return <FormattedMessage defaultMessage='Needs Reindex'/>;
+        case 'error':
+            return <FormattedMessage defaultMessage='Error'/>;
+        default:
+            return status;
+        }
+    };
+
+    return (
+        <ButtonContainer>
+            {/* Stale Job Warning */}
+            {isJobStale && isReindexing && (
+                <Banner
+                    type='danger'
+                    title={<FormattedMessage defaultMessage='Job May Be Stale'/>}
+                    description={(
+                        <FormattedMessage
+                            defaultMessage='No update in over 10 minutes; node {nodeId} may have crashed. Start a new run to take over.'
+                            values={{nodeId: jobStatus?.node_id || 'unknown'}}
+                        />
+                    )}
+                    primaryButtonLabel={staleRecovery?.label ?? reindexFromScratchLabel}
+                    onPrimaryAction={staleRecovery?.onClick ?? onReindexClick}
+                    primaryActionDisabled={readOnly || staleRecovery?.disabled}
+                    secondaryButtonLabel={staleRecovery && !readOnly ? reindexFromScratchLabel : null}
+                    onSecondaryAction={onReindexClick}
+                />
+            )}
+
+            {/* Model Compatibility Warning - show when form values differ from stored index values */}
+            {hasLocalModelMismatch && (
+                <Banner
+                    type='warning'
+                    title={<FormattedMessage defaultMessage='Embedding Model Changed'/>}
+                    description={(
+                        <FormattedMessage
+                            defaultMessage='Embedding config changed ({reason}). Search is disabled until you run a Full Reindex.'
+                            values={{reason: localMismatchReason}}
+                        />
+                    )}
+                />
+            )}
+
+            {hasLocalHNSWMismatch && !hasLocalModelMismatch && (
+                <Banner
+                    type='warning'
+                    title={<FormattedMessage defaultMessage='HNSW M Changed'/>}
+                    description={<FormattedMessage defaultMessage='Use Rebuild vector index (not Full Reindex) to apply the new HNSW M. Search keeps working until then.'/>}
+                />
+            )}
+
+            {hasUnsavedRetentionWiden && !hasLocalModelMismatch && (
+                <Banner
+                    type='warning'
+                    title={<FormattedMessage defaultMessage='Index retention increased'/>}
+                    description={<FormattedMessage defaultMessage='Save first before running Catch Up, which uses the saved retention window.'/>}
+                />
+            )}
+
+            {hasLocalRetentionWiden && !hasUnsavedRetentionWiden && !hasLocalModelMismatch && (
+                <Banner
+                    type='warning'
+                    title={<FormattedMessage defaultMessage='Index retention increased'/>}
+                    description={<FormattedMessage defaultMessage='Run Catch Up to embed older posts without disabling search. No Full Reindex needed unless the model or vector precision changed.'/>}
+                />
+            )}
+
+            {hasLocalRetentionTighten && !hasLocalModelMismatch && !hasLocalRetentionWiden && (
+                <Banner
+                    type='info'
+                    title={<FormattedMessage defaultMessage='Lowering the window keeps already-indexed posts and applies to live indexing and future Full Reindex or Catch Up runs.'/>}
+                />
+            )}
+
+            {/* Reindex Section */}
+            <ActionContainer>
+                <ItemLabel>
+                    <FormattedMessage defaultMessage='Reindex All Posts'/>
+                </ItemLabel>
+                <div>
+                    {/* Show running job UI */}
+                    {isReindexing && (
+                        <>
+                            {!readOnly && (
+                                <ButtonGroup>
+                                    <Button
+                                        emphasis='secondary'
+                                        onClick={onCancelJob}
+                                        disabled={jobStatus?.status === 'cancel_requested'}
+                                    >
+                                        {jobStatus?.status === 'cancel_requested' ? (
+                                            <FormattedMessage defaultMessage='Canceling…'/>
+                                        ) : (
+                                            <FormattedMessage defaultMessage='Cancel Reindexing'/>
+                                        )}
+                                    </Button>
+                                </ButtonGroup>
+                            )}
+
+                            {jobStatus && (
+                                <>
+                                    {jobStatus.phase === 'building_index' ? (
+                                        <ProgressText>
+                                            <FormattedMessage defaultMessage='Bulk load complete — building vector index. Search stays unavailable until finished.'/>
+                                        </ProgressText>
+                                    ) : (
+                                        <ProgressText>
+                                            <FormattedMessage
+                                                defaultMessage='Processing: {processed} of {total} posts ({percent}%)'
+                                                values={{
+                                                    processed: jobStatus.processed_rows.toLocaleString(),
+                                                    total: jobStatus.total_rows.toLocaleString(),
+                                                    percent: jobStatus.total_rows ? Math.min(Math.floor((jobStatus.processed_rows / jobStatus.total_rows) * 100), 100) : 0,
+                                                }}
+                                            />
+                                        </ProgressText>
+                                    )}
+                                    <JobProgressBar
+                                        size='small'
+                                        indeterminate={jobStatus.phase === 'building_index'}
+                                        value={jobStatus.total_rows ? Math.min((jobStatus.processed_rows / jobStatus.total_rows) * 100, 100) : 0}
+                                        aria-label={intl.formatMessage({defaultMessage: 'Reindex progress'})}
+                                    />
+                                    <JobInfoCard>
+                                        {jobStatus.node_id && (
+                                            <JobInfoRow>
+                                                <JobInfoLabel>
+                                                    <FormattedMessage defaultMessage='Running on node'/>
+                                                </JobInfoLabel>
+                                                <JobInfoValue>{jobStatus.node_id}</JobInfoValue>
+                                            </JobInfoRow>
+                                        )}
+                                        {jobStatus.last_updated_at && (
+                                            <JobInfoRow>
+                                                <JobInfoLabel>
+                                                    <FormattedMessage defaultMessage='Last heartbeat'/>
+                                                </JobInfoLabel>
+                                                <JobInfoValue>{formatTimestamp(jobStatus.last_updated_at)}</JobInfoValue>
+                                            </JobInfoRow>
+                                        )}
+                                    </JobInfoCard>
+                                </>
+                            )}
+                        </>
+                    )}
+
+                    {/* Show resume UI when job failed or canceled with progress */}
+                    {!isReindexing && canResume && jobStatus && (
+                        <>
+                            {!readOnly && (
+                                <ButtonGroup>
+                                    <Button
+                                        emphasis='primary'
+                                        onClick={onResumeClick}
+                                    >
+                                        <FormattedMessage defaultMessage='Resume Reindex'/>
+                                    </Button>
+                                    <Button
+                                        emphasis='secondary'
+                                        onClick={onReindexClick}
+                                    >
+                                        <FormattedMessage defaultMessage='Start Over'/>
+                                    </Button>
+                                </ButtonGroup>
+                            )}
+                            <ProgressText>
+                                <FormattedMessage
+                                    defaultMessage='Previous progress: {processed} of {total} posts ({percent}%) - Resume to continue from checkpoint'
+                                    values={{
+                                        processed: jobStatus.processed_rows.toLocaleString(),
+                                        total: jobStatus.total_rows.toLocaleString(),
+                                        percent: jobStatus.total_rows ? Math.min(Math.floor((jobStatus.processed_rows / jobStatus.total_rows) * 100), 100) : 0,
+                                    }}
+                                />
+                            </ProgressText>
+                        </>
+                    )}
+
+                    {/* Show default buttons when no job is running and resume is not available */}
+                    {!isReindexing && !canResume && !readOnly && (
+                        <ButtonGroup>
+                            <Button
+                                emphasis='primary'
+                                onClick={onReindexClick}
+                            >
+                                <FormattedMessage defaultMessage='Full Reindex'/>
+                            </Button>
+                            {showCatchUp && (
+                                <Button
+                                    emphasis='tertiary'
+                                    onClick={onCatchUpClick}
+                                    disabled={embeddingIdentityMismatch}
+                                >
+                                    <FormattedMessage defaultMessage='Catch Up'/>
+                                </Button>
+                            )}
+                            <Button
+                                emphasis='tertiary'
+                                onClick={onRebuildVectorIndexClick}
+                                disabled={embeddingIdentityMismatch}
+                            >
+                                <FormattedMessage defaultMessage='Rebuild vector index'/>
+                            </Button>
+                        </ButtonGroup>
+                    )}
+
+                    {statusMessage.message && (
+                        statusMessage.success ? (
+                            <SuccessHelpText>
+                                {statusMessage.message}
+                            </SuccessHelpText>
+                        ) : (
+                            <ErrorHelpText>
+                                {statusMessage.message}
+                            </ErrorHelpText>
+                        )
+                    )}
+
+                    <HelpText>
+                        <FormattedMessage defaultMessage='Full Reindex rebuilds from scratch. Catch Up embeds missing posts in the retention window without disabling search. Rebuild vector index rebuilds the HNSW graph without re-embedding. Retention changes do not affect a running job.'/>
+                    </HelpText>
+                </div>
+            </ActionContainer>
+
+            {/* Health Check Section */}
+            <SectionDivider>
+                <ActionContainer>
+                    <ItemLabel>
+                        <FormattedMessage defaultMessage='Index Health'/>
+                    </ItemLabel>
+                    <div>
+                        <Button
+                            emphasis='tertiary'
+                            onClick={onHealthCheck}
+                            loading={healthCheckLoading}
+                        >
+                            {healthCheckLoading ? (
+                                <FormattedMessage defaultMessage='Refreshing...'/>
+                            ) : (
+                                <FormattedMessage defaultMessage='Refresh'/>
+                            )}
+                        </Button>
+
+                        {healthCheckResult && (
+                            <HealthCheckCard>
+                                <HealthCheckRow>
+                                    <HealthCheckLabel>
+                                        <FormattedMessage defaultMessage='Status'/>
+                                    </HealthCheckLabel>
+                                    <Tag
+                                        type={healthStatusTagType(healthCheckResult.status)}
+                                        casing='all-caps'
+                                        label={getStatusLabel(healthCheckResult.status)}
+                                    />
+                                </HealthCheckRow>
+                                <HealthCheckRow>
+                                    <HealthCheckLabel>
+                                        <FormattedMessage defaultMessage='Posts in Database'/>
+                                    </HealthCheckLabel>
+                                    <HealthCheckValue>
+                                        {healthCheckResult.db_post_count.toLocaleString()}
+                                    </HealthCheckValue>
+                                </HealthCheckRow>
+                                <HealthCheckRow>
+                                    <HealthCheckLabel>
+                                        <FormattedMessage defaultMessage='Posts in Index'/>
+                                    </HealthCheckLabel>
+                                    <HealthCheckValue>
+                                        {healthCheckResult.indexed_post_count.toLocaleString()}
+                                    </HealthCheckValue>
+                                </HealthCheckRow>
+                                {healthCheckResult.missing_posts > 0 && (
+                                    <HealthCheckRow>
+                                        <HealthCheckLabel>
+                                            <FormattedMessage defaultMessage='Missing Posts'/>
+                                        </HealthCheckLabel>
+                                        <HealthCheckValue>
+                                            {healthCheckResult.missing_posts.toLocaleString()}
+                                        </HealthCheckValue>
+                                    </HealthCheckRow>
+                                )}
+                                {healthCheckResult.vector_index_state && (
+                                    <HealthCheckRow>
+                                        <HealthCheckLabel>
+                                            <FormattedMessage defaultMessage='Vector Index'/>
+                                        </HealthCheckLabel>
+                                        <HealthCheckValue>
+                                            {renderVectorIndexPhase(healthCheckResult.vector_index_state.phase)}
+                                        </HealthCheckValue>
+                                    </HealthCheckRow>
+                                )}
+                                {healthCheckResult.error && (
+                                    <ErrorHelpText>
+                                        {healthCheckResult.error}
+                                    </ErrorHelpText>
+                                )}
+                            </HealthCheckCard>
+                        )}
+                    </div>
+                </ActionContainer>
+            </SectionDivider>
+
+        </ButtonContainer>
+    );
+};
